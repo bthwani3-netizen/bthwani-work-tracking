@@ -1,19 +1,9 @@
-# bthwani-engineering-issues
+# bthwani-work-tracking
 
-مستودع مخصص لتتبع المسائل الهندسية (Engineering Issues) الخاصة بمشاريع `bthwani`.
+Private engineering work tracking for BThwani. GitHub Issues and Projects describe outcomes, remaining work, actual dependencies and evidence. They grant no execution authority.
 
-تم تفعيل هذا المستودع بواسطة Z.ai في 2026-11-30 أثناء التحقق من صلاحيات الاتصال.
+- [Project #4](https://github.com/users/bthwani2-boop/projects/4) is in preparation until the verified cutover recorded by the current transition owner.
+- [Master engineering execution directive #14](https://github.com/bthwani2-boop/bthwani-work-tracking/issues/14) is reference-only, not a work item.
+- [samrim](https://github.com/bthwani2-boop/samrim) owns engineering governance, source, contracts and acceptance.
 
-## الغرض
-
-- توثيق المسائل التقنية والهندسية
-- تتبع الأخطاء والتحسينات عبر مشاركة bthwani
-- ربط المسائل بمستودعات الكود المرتبطة مثل `samrim`
-
-## التنفيذ والمتابعة
-
-[الأمر التنفيذي الحي #38](https://github.com/bthwani2-boop/bthwani-engineering-issues/issues/38) مرجع التنفيذ الموحد لجميع الجلسات المأذونة، و[GitHub Projects #3](https://github.com/users/bthwani2-boop/projects/3) والقضايا الأصلية مصدر الأعمال والأدلة الوحيد. السلطة والملكية والقبول في الحوكمة الحية داخل `samrim`.
-
-لا خطط توزيع ثابتة أو أوامر متكررة لكل منفذ أو ملفات متابعة موازية. يُختار العمل الجاهز وفق الأولوية والاعتماد والملكية الفعلية، وتُحفظ الأدلة في القضية المالكة. تُعامل الأوامر المؤقتة التي يطلبها المستخدم صراحة ضمن تفويضها ونطاقها فقط، وتُزال عند انتهائها بعد نقل الفريد إلى مالكه وحفظ تاريخ Git؛ لا اعتماد تشغيلي عليها.
-
-لا يستضيف هذا المستودع شيفرة المنتج أو حوكمته أو مواصفاته أو عقوده أو مهاراته أو أدواته أو محركات التنفيذ. تبقى هذه المسؤوليات لدى مصادرها المالكة؛ لا تكرار لمصدر الأمر أو مزامنة أو سجل موازٍ.
+Native issue state and completed close reason alone represent completion. Status describes open work only. No separate scheduler, execution gate, fixed executor allocation or duplicated authority. Historical Git objects are provenance, not executable instructions.
