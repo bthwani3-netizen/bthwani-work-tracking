@@ -1,0 +1,840 @@
+# BTHWANI — المصالحة الخامسة: التدقيق المالي والتقني والهيكلي — 2026-12-10
+
+وثيقة تشخيصية خارج المستودع، لا قانون أو سجل متابعة أو أمر حذف أو إثبات قبول. تُقرأ مع الفهرس 01 والملاك الحية وProject #5؛ التصنيف والمقترحات هنا لا توسع التفويض. جميع التقارير السابقة محفوظة، ولا تعاد الأعمال لمجرد تكرار ذكرها.
+
+## 1. المدخلات، سلامة النقل، المرشح الحالي
+C = 13-Root-Audit-Continuation-Source.txt = Pasted text(20261210-015138).txt، 568 سطرًا (567 LF بلا نهاية سطر أخيرة)، 37995 بايت، SHA256 2f0fbbe324d58193df891e6139ae47048f19a02c6558e955e6f46176b3fbdd60.
+D = 14-Deep-Engineering-Audit-Source.txt = Pasted text (2)(20261210-015212).txt، 764 سطرًا (763 LF بلا نهاية سطر أخيرة)، 41201 بايت، SHA256 788cd9d159cc0e78fd5115c806ddff41abf61db99df0933461dda148d51de80d.
+حُفظ المرفقان كاملين دون تعديل حرف أو حذف، وتطابقت بصمة SHA256 لكل منهما مع أصل الرفع. C1–19 وD1–14 وكل فروعهما وجداولهما وقوائمهما وخلاصاتهما أدلة وملاحظات تشخيصية لا معرفات تنفيذ جديدة. تتداخل النتائج مع A1–60 وB1–12 والـ82 منطقة السابقة، فلا جمع للأعداد باعتبارها عيوبًا فريدة.
+
+فحص Git الحي على Surface، D:\samrim: الفرع codex/runtime-acceptance-20261209، HEAD = upstream = ls-remote origin = bb49f07132d1319d4f5f5cb269daa774ccb3cd89، Worktree واحد ولا تغييرات متتبعة أو غير متتبعة ظاهرة في status. الفرق من مرشح المرفقين fb194ffeedd85bbb5ad9c2b8d9f7b2d4b4a7e102 هو M governance/engineering.md فقط. تمت قراءة الفرق نفسه: ترتيب التطوير حسب الاعتماديات والمخاطر، أمن وهوية مبكران قبل السلوك المحمي، إغلاق متطلبات النطاق لا النظام كله، وتطوير عمودي متكامل لا تراكم طبقات. لا تثبيت ترتيب عالمي P0→P1→P2→P3، ولا تأجيل أمني، ولا إحياء محركات متقاعدة. أدلة المحتوى السابقة على blobs غير المتغيرة صالحة لتلك الملاحظة المحددة؛ لا توريث PASS تشغيلي لمجرد عدم تغير الكود.
+
+الجرد المعاد: 1431 tracked، services 625، apps 486، specs 99 في 34 مجلدًا، tools 49، packages 48، tests 40، governance 16، .specify 21، .agents 9، docs 9، .github 4، infra 3، patches 3 وباقي الجذر كما في Git. تصحيح D10: 33 SQL متتبعًا تحت services (DSH 16 + Identity 6 + WLT 11)، وليس 34. تصحيح D3.1: 36 المذكورة هي القائمة الجزئية نفسها (Customer 18 + Captain 10 + Merchant 8)؛ نمط transport(.web).ts الكامل تحت features أعاد Customer 20 + Captain 10 + Merchant 8 = 38. الملفان الساقطان من قائمة D هما access/customer-session-transport.ts وaccess/customer-session-transport.web.ts، مثبتان في 08؛ wallet-read.ts/web.ts وoperations/recovery ليست ضمن هذا النمط. لا إسقاط أي منها من تدقيق الأساس ولا حذف من العدد. 22 ملفًا تحت apps تطابق قراءة متغيرات Browser Owner الثلاثة (Captain 7، Customer 12، Merchant 3)، أُعيد إثباتها، لا 22 مصدرًا مستقلًا للقيم.
+
+## 2. مصالحة المرفق C (13) بجميع البنود
+C1 — SOURCE-CONFIRMED / DELETE بعد الانتقال الآمن؛ نفس A29/B3.1 في المصالحة الرابعة. إعادة git grep أثبتت 7 مواضع في خمسة ملفات: services/wlt/database/schema/10_projections.sql:90,94 (تعريف/revoke alias إلى available_customer_wallet_yer)، schema/50_captain_cod_coverage.sql:250 (trigger عكس التمويل)، backend/internal/wallet/runtime_admission.go:140 (fingerprint/admission)، backend/cmd/wlt/order_reservation_integration_test.go:34، tests/infra/verify-owner-postgres-ci.sh:658,660. الإجراء عند WLT: نقل جميع المستهلكين بما في ذلك الوظائف والتوقعات والفحوص إلى المالك الأصلي؛ فحص catalog dependency والـdynamic references والـprivileges الفعلية، انتقال schema آمن دون تغيير تاريخ أو حقوق، إثبات عكس التمويل والرصيد والحجز والرفض والتزامن ومنع الرجوع. لا إزالة ACL أو بصمات سليمة ولا DROP عشوائي. مصدر واحد للرصيد، لا alias بديل.
+
+C2 — CAPABILITY-GAP + SPEC-CONTRACT-MISMATCH، مكرر 06 بند1/09 السابقة. SQL70:119–141 ينتهي دائمًا بالرفض 55000 بعد تحقق المدخلات؛ أُعيد إثبات :139. settlement_intake.go:104–169 يطلب RECORDED/REPLAYED؛ SDK settlement-intake.ts، OpenAPI paths/settlement.yaml، Identity browser-owner-grants.yaml، runtime_admission.go وCaptain UI/spec028/032 من نفس الأساس. spec032 لا يزال يعد بإنشاء طلب وتثبيت الوجهة أو طلب مراجعة، مع plan مطابق للقالب. لا قبول من صلاحية EXECUTE أو 200 محاكى. KEEP الرفض الحالي إلى أن يثبت WLT الأرباح المؤهلة من أحداث DSH، مع منع استخدام التمويل الشخصي كأرباح، استحقاق Store/Captain، عملية مفتوحة واحدة، destination routing لا استحقاق، فصل review عن hold/payout، هوية مستقرة وreplay/تزامن وتسوية/readback؛ حين الانتقال احذف السقالات غير اللازمة والمستبدل. لا تفعيل غير مأذون أو تجاوز الرفض. نقص القدرة لا يثبت خسارة أو ثغرة.
+
+C3 — CAPABILITY-GAP، نفس A27/06 بند2، SQL80:287–310 و:308 مثبت حيًا؛ record_order_refund_compensation ترفض دائمًا 55000. wallet/manual_withdrawal_compensation.go وclients/manual-withdrawal-compensation.ts وserving/admission والعقد وOperator review/spec033 ضمن الأساس نفسه. KEEP الحجب حتى إثبات تعديل DSH المؤهل، تحصيل فعلي، حق التعويض وسقف مجموع تعويضات السطر ونسخة الأدلة وموافقة Finance والتسجيل المتوازن والرفض/الاسترداد والتسوية. لا اعتبار بناء مسار HTTP قبولًا ولا فتح قدرة بأثر مالي بلا المالك. يرتبط كذلك بـA15–28 (journal/readback/evidence/ACL)، ولا تحذف حماية السحب المختلفة عنه.
+
+C4 — SOURCE-CONFIRMED / DELETE للـvalidators المتكافئة فقط. إعادة grep أثبتت positiveInt64YerMax وpositiveYerPattern وvalidPositiveYer (أو اسم helper المحلي بحسب الملف) في services/wlt/clients/{commission-receivables.ts:11–12,60; manual-withdrawal-compensation.ts:9–10,83; settlement-intake.ts:10–11,42}. المالك الموجود financial-domain.ts:9–11 int64YerValid(v,true). استدعاء Node الأصلي للمصدر الحي قارن الصيغة القديمة مع المالك على 21 عينة تشمل non-string/empty/zero/leading zero/negative/decimal/exponent/whitespace/newline/Arabic digits/int64 max/overflow؛ EQUIVALENT_BOUNDARY_SAMPLES=21، ليس إثباتًا لكل المستهلكين أو العقد. انتقال جميع المستهلكين، اختبار domain وSDK الفعلي وحدود bigint وaggregate (لا تخلط مجال التجميع 38 digit مع bigint)، لا حذف تحقق الحدود عند Go/SQL. لا حزمة جديدة ولا إعادة كتابة الملفات السليمة بسبب وجود helper زائد. يندمج مع A43/06 بند18.
+
+C5 — SOURCE-CONFIRMED / DELETE لفروع dead بعد مصالحة عقد النقل؛ transport.ts:18–19 يسمح بـ200/400/401/403 و409 للأمر؛ :42 يرفض status غير admitted قبل parse/settle؛ :106 يمرر commandStatuses؛ :160 يستدعي settle فقط بعد admission؛ مسار الخطأ النهائي POST يحول WltReadError بلا outcome إلى NOT_SENT/UNCONFIRMED حسب dispatch. الفروع 503 في settlement-intake.ts:152,213 وmanual-withdrawal-compensation.ts:278,292 غير قابلة للوصول عبر ذلك النقل. لا استنتاج فقدان UNCONFIRMED العام أو وجوب إدخال 503 في allowlist؛ قد يكون رفض 503 التصميم الصحيح. راجع جميع command consumers وBrowser/Native transport وcontract، الإرسال/عدم الإرسال، status/body/cache/realm والتأخر وunknown outcome، احذف dead branches إذا لا مسؤولية خاصة لازمة؛ لا توسع قبول الثقة أو تحول 503 إلى رفض مالي قطعي. الاسم requestIsolatedAgreementCommand مستخدم لغير الاتفاقيات؛ REVIEW دقة المسؤولية/المسمى بعد تحديد كل المستهلكين، لا rename شكلي.
+
+C6 — CAPABILITY-GAP/REVIEW. SQL40 allocate_order_payment، SQL50 debit_captain_cod_collection، SQL60 record_store_commission_receivable: مراجع الاختبارات/قبول DB لا تثبت مستهلكًا تشغيليًا. الصلاحيات المقيدة متعمدة إلى حين ثبوت رحلة الطلب؛ لا تمنح runtime صلاحية لمجرد وجود الدالة. SQL10 wallet_ledger_entries يغطي funding وwallet_ledger_postings (withdrawal/compensation)؛ جداول الحجوزات/تحصيل COD/commission منفصلة. لا استنتاج محركات ledger موازية أو اختلال ميزان من مجرد فصل الجداول: تتبع كل qualifying DSH transition → WLT effect → balanced posting → readback/reconciliation والحقوق، تمييز hold/receivable/posted effect، لا إعادة إنشاء محفظة أخرى. 06 بند20–21 وgovernance/finance.md وjourneys أصحاب الدلالة.
+
+C7 — CAPABILITY-GAP. Cart draft/estimate/review/intent/address وcustomer order directory قراءة، لا payable quote أو stock hold أو WLT allocation أو تأكيد. الأدلة السابقة من contracts/openapi/paths/cart.yaml وorders.yaml وcustomercart/{checkout_intent,estimate}.go وCustomer checkout screen. استكمال vertical slice بحسب اعتمادياته، DSH يملك السعر/الطلب/المخزون وWLT التخصيص/الأثر المالي وIdentity الصلاحية. لا حذف المراجعة غير القابلة للدفع لمجرد أنها لا تؤكد الطلب؛ ابقِ المسؤوليات اللازمة وأزل الوسائط المستبدلة بعد إثبات كامل الرحلة، تشمل multi-store والدفع والرفض وrecovery والfulfillment والتسوية. لا ثقة في سعر العميل أو أثر مكرر.
+
+C8 — CAPABILITY-GAP/REVIEW للصفوف العشرة (تسعة ملفات فريدة) في المصدر: Customer cart/cart-screen.tsx، checkout/checkout-screen.tsx وmulti-store-checkout-screen.tsx؛ Merchant orders/merchant-orders-screen.tsx (Web غير متاح/Native قراءة فقط بلا تغيير مرحلة من الشاشة)، finance/wallet-screen.tsx (اتفاقية موجودة، الأرصدة/الحركات/المستحقات/التسوية ناقصة)؛ Captain wallet/captain-settlement-section.tsx (قراءة دون طلب جديد)؛ Operator operations/orders-workspace.tsx وstores/stores-workspace.tsx وworkspace/home-dashboard.tsx. النقص محدد في السطح المفحوص لا نفي كل API أو قدرة أخرى؛ بعضها fail-closed لازم. اجمع كل حالة مع الأساس المالك، اثبت الوظائف الفعلية Web/Android/iOS وOperator حيث تنطبق، لا صفحات وهمية أو أوامر صورية ولا تفعيل محمي بلا قبول. KEEP حالة رفض حقيقية لازمة.
+
+C9 — SOURCE-CONFIRMED repeated composition / REVIEW necessity، يتصل بـ08 وA43–47. أعيد grep -l للمتغيرات EXPO_PUBLIC_BTHWANI_BROWSER_{IDENTITY,DSH,WLT}_ORIGIN وأثبت 22 ملفًا. تحت apps/captain/src/features: access/{admission-transport.web.ts,browser-standing-access.ts}، dispatch/dispatch-transport.web.ts، join/captain-interest-screen.tsx، notifications/inbox-transport.web.ts، wallet/{captain-settlement-transport.web.ts,wallet-transport.web.ts}. Customer: access/{customer-session-transport.web.ts,owner-configuration.ts}، addresses/address-transport.web.ts، cart/{cart-directory-transport.web.ts,cart-transport.web.ts}، checkout/{checkout-composition-transport.web.ts,checkout-intent-transport.web.ts,checkout-review-transport.web.ts}، notifications/inbox-transport.web.ts، orders/order-transport.web.ts، stores/favorite-stores-transport.web.ts، wallet/wallet-read.web.ts. Merchant: access/{admission-transport.ts,merchant-browser-admission.ts}، finance/commercial-agreement-transport.ts. قيم البيئة مصدر واحد، التكرار في resolution/composition؛ لا BFF/API Manager/global factory؛ احترام Expo inline env substitution وplatform file resolution وحدود trust وsession per actor. أثبت necessity لكل adapter ومستهلك والـdynamic entrypoints، لا دمج Web/Native أو roles عشوائيًا.
+
+C10 — SOURCE-CONFIRMED للأثر المحدد للـalias؛ REVIEW لبقية WLT runtime_admission.go. يتداخل مع A28/29 و09 المصالحة الثالثة/ح و06 بند7/9 و05. بصمات PostgreSQL وrequired relations/routines/ACL حماية قبول مستقلة، ليست competing source تلقائيًا؛ راجع كيفية اشتقاقها، freshness وقابلية bypass وتكلفة pre/post admission والمعاملة ومصادر grants والتغير المتزامن. منع تثبيت المستبدل ضمن inventory، مع إثبات negative/restore/revocation/atomicity. لا استبدال حماية بقبول أضعف أو محرك ACL مركزي.
+
+C11 — REVIEW للمعنى المحاسبي؛ SOURCE-CONFIRMED للصيغة في SQL60:21,97 وREVIEW لدلالة REVERSAL. القيد يتحقق من نفس الحساب؛ هذا دفاع لازم محتمل وليس محركًا موازيًا مثبتًا. حوكمة finance.md:16,33 تشترط rounding versioned وfrozen agreement/order; إثبات SQL numeric→bigint في الحدود وzero commission المسموح في الاتفاقية وعدم كتابة receivable غير موجب. :52–69 يجمع remittances.amount_yer دون التفريق clearance_kind، :146 يسمح VERIFIED_REMITTANCE/LAWFUL_OFFSET/REVERSAL، :169–179 يتحقق من الرصيد ثم :181–187 يسجل. افصل عكس المستحق الأصلي عن عكس تسوية سابقـة بناء على معنى المالك، اثبت original reference/amount/actor/store/version/offset/replay/partial/reversal، لا استنتاج خسارة مالية أو خطأ إشارة قبل العقد والاختبار. مراجعة ثبوت evidence_reference (لا مجرد نص) وqualifying DSH facts، دون تجاوز اعتماد Finance.
+
+C12 — WARNING مثبت تاريخيًا؛ نفس المصالحة الثالثة/د. native-admission.ts:382 non-null assertions اثنان في boundedCleanup/onBeforeSignOut. لا إثبات انهيار أو تسرب؛ أساس logout/credential rotation/device revocation/session generation/cancellation، مع اختبارات interruption/re-entry وlate callback. لا تطبيق unsafe fix من Biome آليًا.
+
+C13–14 — HISTORICAL عند fb194ffee؛ ليست إعادة تشغيل على bb49f0713. pnpm run check exit0؛ Biome 686 files/2 warnings/2216 infos (2198 diagnostics not shown ضمن المجموع لا زيادة منفصلة)، 208 ملفات مكتشفة =199 source+8 operator-runtime+1 local-developer؛ 10 Design System tests فعلية، Typecheck 12 projects؛ Go quick Identity 1060 pass/7 skipped، DSH 3018/49، WLT 1544/2؛ المجموع 5622 pass و58 skip، PostgreSQL integration NOT_RUN لكل خدمة. لا مساواة test-file discovery بالتنفيذ، ولا pass=قبول عام. أعيد قراءة scripts.check الآن لتأكيد اكتشاف الاختبارات فقط في --check-discovery مع تشغيل Design System، لا كل suites. تشغيل scoped check منفصل ليس عيبًا في ذاته؛ ادعاء شمولية القبول غير مشروع. دمج الأدلة مع A52/09 الثالثة، لا تكرار فحوص من غير تأثر.
+
+C15 — SOURCE-CONFIRMED تاريخيًا لصيغة flow-style في services/dsh/contracts/openapi/paths/catalog-classification.yaml، REVIEW للمحافظة/قابلية مراجعة diff. Redocly PASS لا يثبت سلوك العقد؛ تغيير formatting بلا تغيير semantics قد يحسن الصيانة ولا يستلزم إعادة إنشاء API. مجموعات GENERATED_OWNER_OPERATIONS_PASS Identity 37/117 وDSH 109/93 وWLT 25 ليست عدد عيوب أو عمليات فريدة مجمعة؛ قارن owner operations وbrowser grants وschemas/Go/TS/roles/status/rejection/metadata، أثبت generator necessity قبل إزالة أي حماية.
+
+C16 — CAPABILITY-GAP/ENVIRONMENT-BOUNDARY. infra/compose.yaml وأعلام BTHWANI_ISOLATED_TEST_MODE / BTHWANI_ISOLATED_CONTAINER_MODE والسياق التجريبي قيود مأذونة؛ لا عيب لمجرد العزل. لا تفعيل production أو استبدال container أو تعطيل حماية. راجع dependency-led production admission/identity/finance rails/data migration/recovery/monitoring/signing/legal evidence بحسب الملاك. 04/05/06/09 التشغيل السابق.
+
+C17 — جميع صفوف نطاق التدقيق باقية: WLT SQL/SDK والتسوية والتعويض والعمولات، Customer Checkout، Merchant Orders/Finance، Captain Finance، Operator Operations، Identity، Browser/Native Access، Transport/Recovery، DSH Catalog/Stores/Policies، Dispatch/Fulfillment/HR، Notifications/Location، Design System/Navigation، runtime_admission، OpenAPI/generator، tools/CI/tests/config/specs/governance/operations/Git/deps/production. تربط بالملاك الفعلية وبـA/B و82 السابقة، لا سجلات أعمال أو سلطات إضافية.
+C18 — جميع قرارات الجدول مصالحة: alias ومراجعها C1؛ validators C4؛ 503 C5؛ plan D2.1؛ settlement/compensation C2–3؛ notification lifecycle D2.3 وA1–7/A30؛ composition C9؛ Checkout/Orders/Finance/ledger C6–8؛ SQL admission C10؛ logout C12. قرارات REFOUND للضروري المعيب وDELETE للزائد المثبت بعد الانتقال، KEEP للحماية، REVIEW للضرورة غير المحسومة.
+C19 — حدود الأدلة كما في القسم 4؛ لا إعادة تنفيذ كل الاختبارات أو قبول حي، ولا تعديل المشروع.
+
+## 3. مصالحة المرفق D (14) بجميع البنود والفروع
+D1 — الجرد أعلاه، 1431/الفرع/Worktree/status/upstream حية؛ GOVERNANCE_CUTOVER NOT_READY ورد تاريخيًا ولا يتحول إلى منع تطوير مستقل. D2.1 — SOURCE-CONFIRMED: spec032 plan = .specify/templates/plan-template.md، git rev-parse HEAD لكليهما = ee04d9fb03bbf4b7c4debf7da003afd5e7bf6855. القالب upstream يبقى؛ خطة 032 تعاد تأسيسها إن كانت لازمة وفق مراحل Spec Kit المنطبقة، وإلا تزال السقالة غير اللازمة بعد حفظ المتطلبات. 031 spec فقط/032 بلا tasks ليست شهادة نقص تلقائية إذا لم يلزم artifact؛ مصالحة مع A50–51، C2.
+D2.2 — SOURCE-CONFIRMED overlap/REVIEW mechanism: Customer mutation-recovery/mutation-recovery.ts وMerchant mutation-recovery/command-journal.ts يستعملان packages/recovery-lock/src/index.ts؛ Operator command-recovery/pending-command.ts يدير WeakMap/withVisit وgeneration/readback المتزامن في sessionStorage. افصل synchronous/in-realm عن asynchronous/cross-document guarantees؛ لا فرض API واحد مصطنع أو async lock على sync storage بلا ضرورة. اختبر concurrency/reentrancy/storage fail/unknown outcome/original payload، الحقوق وWLT/DSH consumers؛ A15–23 لا يعني نقل DSH journal إلى WLT بلا إثبات.
+D2.3 — SOURCE-CONFIRMED تكرار orchestration lifecycle في Customer/Captain notifications-screen.tsx مع expo-experience notification-inbox-state.ts/notification-inbox.tsx وdevice-readiness route-foreground.ts. استئصال الجزء المتكافئ عند المالك الموجود، مع حفظ دور/actor/evidence/foreground/expiry/retire semantics. يندمج مع A1–7 والأثر الفعلي Push، لا Inbox ثاني.
+D2.4 — SOURCE-CONFIRMED وصف متعارض محتمل: Captain يعرض أن الإرسال غير مفعّل ويعرض registration، Web stubs ترمي OWNER_UNAVAILABLE 503. registration ليس delivery ولا push entitlement؛ فرّق قابلية التسجيل/الإرسال/receipt/device، لا حذف refusal إن كانت منصة غير مدعومة. A1–7/A30/A53، تحقق UI/SDK/API/OS/Expo، لا وعد بوصول من ticket.
+D2.5 — SOURCE-CONFIRMED overlap/REVIEW separation: Captain access/access-lifetime.ts، Customer access/owner-operation-lifetime.ts، Merchant access/store-view-lifetime.ts، Identity clients/transport.ts، WLT clients/transport.ts، DSH clients/private-owner-request.ts، packages/http-json/src/index.ts. آليات AbortController/deadline/Promise.race وbody/cleanup مشتركة محتملة، بينما lifetime UI/session/owner semantics مختلفة؛ أصل الميكانيكا المحايدة عند المالك اللازم، keep financial/identity denial and uncertainty. إثبات late result/expiry/abort/dispatch/body bounds/no-store/replay/cleanup لكل مستهلك؛ لا عميل HTTP مركزي بديل للخدمات.
+D3.1 — جرد D بالكامل محفوظ حرفيًا، تصحيح 36/38 أعلاه. Customer 20 تفصيل 08 مع 534 nonempty lines تاريخيًا (لا خلط عدد الأسطر)، Captain 10 وMerchant 8 كما في 14؛ كل adapter/native/web/session/operations وwallet-read/readback خارج النمط ضمن المراجعة. لا حذف جميع 38 أو دمجها بملف ضخم. افصل composition/owner contract/role-specific admission وdynamic resolution. D3.2 — 11 ملفات recovery المتفرعة محفوظة في 14، تشمل Customer addresses/cart/checkout composition/intent، Merchant catalog/commercial agreement/registration/store، Operator permission/store pause/dsh-command-settlement؛ معها المحركات الثلاثة D2.2. تتبع original operation fingerprint/durable generation/storage and readback إلى صاحب العقد لا سجل جديد.
+D4.1–4.3 — REVIEW لا عيب مثبت من العدد: Identity session 68 وWLT wallet 47 تاريخيًا؛ DSH counts في 14 تشمل tests. كل تقاطع DSH في الجدول محفوظ: stores/storeaccess، catalog/discovery، orders/customercart، dispatch/fulfillment، captainstanding/storecaptain، identityaccess/customeraccess/browseraccess، ownerbootstrap/ownerschema، jsonwire/publicid. راجع boundaries والحقائق المستقلة لا دمج approval مع membership أو identity مع resource admission. WLT يشمل الاتفاقيات والعمولات والتسوية وCOD والسحب/التعويض؛ اسم wallet واتساق الحزمة REVIEW، لا تقسيم أو حذف شكلي.
+D5 — قائمة 20 ملفًا كبيرًا كاملة في 14: merchant_catalog_import.go 724، browser_session_http.go 591، merchant-catalog.ts 562، runtime_admission.go 518، Merchant entry-access.ts 516، manual_withdrawal_compensation.go 496، private-owner-request.ts 479، store-registration-policy-editor.tsx 465، native-admission.ts 465، merchant_registration.go 454، policies-workspace.tsx 450، city-policies.ts 445، employee-directory-controller.ts 442، merchant-store-registration.tsx 441، manual-withdrawal-compensation.ts 428، public-discovery.ts 426، employees/http.go 426، persistent.go 423، identityaccess/http.go 422، dispatch-access.ts 408. أعداد تاريخية لا معيار حذف، وملفات أخرى ضمن المصدر كذلك؛ افحص كل responsibility/consumer/side effects لا إعادة كتابة السليم.
+D6/6.1/6.2 — 49 tools؛ قائمة الأدوات العشر وأحجامها والسبعة في 14 كاملة (4703 lines مجموع الاختبارات السبعة صحيح)، تتداخل مع A54/B5 و05/07/09 الثالثة/هـ/و. تشمل generate-openapi-operations، verify-app-identity، verify-application-boundaries، check-go، verify-rtl، verify-secrets، run-coverage، verify-workspace، define-bthwani-expo-app، verify-operator-http، ts-resolver/source-test-discovery/source-snapshot/verify-ci-candidate.sh؛ الاختبارات generator/CI/discovery/boundaries/native config/RTL/app identity. تحقق native Node/Go/Nx/pnpm/Biome/Knip/Redocly مقابل distinct obligation، reject tests/provenance/coverage/candidate integrity، لا إزالة حواجز لازمة ولا إعادة runner المحذوفة.
+D7 — CI modes الـ12 المذكورة كلها في المصدر، workflows ci/security/codeql، nx.json، package.json، git hooks وcheck-go/run-coverage. VERIFY applicability/affected inputs, CI provenance, branch protection, source vs runtime evidence, duplicate execution/resources، لا حذف native jobs من العدد أو تنسيق مواز.
+D8 — أعيد Git blob grouping: 10 مجموعات حرفية (Metro 3، Expo +not-found/_sitemap 6، design-system/expo-experience tsconfig 2، services tsconfig 3، mobile gitignore 3، Captain/Merchant tsconfig 2، DSH/WLT go.sum 2، device-readiness/http-json/recovery-lock tsconfig 3، Spec Kit/032 2، services dockerignore 3). KEEP native entrypoints/lock/isolated contexts عند الحاجة؛ _sitemap suppression مقصود في اختبار Router التاريخي، verify runtime before removal. Metro watchFolders REVIEW وفق Expo version وMetro resolver؛ لا مولد جديد. 032 وحده تطابق قالب غير مكتمل مثبت. لا عد 10 مجموعات كـ10 عيوب.
+D9 — app.config.ts/mobile.config.json/eas.json/package.json/metro.config.cjs/tsconfig.json وdefine-bthwani-expo-app.cjs/.d.cts وverify-app-identity/native-config test. تكرار pins Node/pnpm في EAS projection لا يثبت مصدر سلطة آخر. إصدارات تاريخية Node 24.22.1، pnpm 12.15.0، Go 1.27.4، Graphify 0.9.126؛ Specify CLI 1.4.5 في C19 التاريخي. تحقق pins/required native projection/credentials; احم identities/Firebase/EAS/signing ولا نقل أسرار.
+D10 — تصحيح SQL 33؛ التسعة في WLT schema 00/10/20/30/40/50/60/70/80 وأسماء الدوال التسع محفوظة في 14؛ C1–6/C10–11 وA24–29 تغطي المحدد، بقية جميع DB/Go/OpenAPI/SDK/consumers والحقوق مفتوحة. لا دمج قيود DB والتحقق عند حدود الثقة عشوائيًا. اختبر duplicate charge/hold/release/settlement/entitlement/commission/rewrite/concurrency/rollback/replay/isolation مع PostgreSQL فعلي.
+D11 — 99 specs/34 directories و16 governance؛ AGENTS 15.3 KB قياس سابق. سلاسل 018/019 COD، 020/023 Dispatch، 021/024/025 Fulfillment، 022/024 membership، 026/027 commission، 028/031/032/033 beneficiary/settlement/withdrawal. راجع المتطلبات الفريدة وتعارض حالات الإنجاز/سلطة Project #5؛ لا دمج أو حذف تاريخ من التقارب. المرجع AI-Native SDLC Playbook في D11: استشهاد تاريخي صفحات 22–26، ليس إعادة تحليل PDF أو سلطة، لا ملفات تعليمات Claude موازية. A58–60/B6–8 و09 السابقة.
+D12 — كل مجالات جدول D12 محفوظة: architecture/naming/folders/imports/cycles/code/DTO/contracts/API/DB/identity/access/cache/transactions/design/navigation/notifications/location/performance/tests/tools/security/operations/deps/CI/CD/docs/governance/Spec Kit/Git/tracking/production؛ يربط بـC17/B10/82 السابق، لا تحويل REVIEW إلى عيوب مثبتة. D13 — أولوية مخاطر المال والحقوق والأمن والخصوصية والتزامن، ثم المحركات والتجارة والأدوات والتجربة والحوكمة وفق dependencies؛ أي أداة/حوكمة تسبب خطرًا مباشرًا تأخذ أولوية الأثر. القانون الحي dependency-led secure vertical development يتقدم على قراءة مرحلية جامدة للتقرير.
+D14 — HISTORICAL: Knip exit0 لا findings ضمن تكوينه؛ Graphify 12708 nodes، استعلام سابق 435 nodes وC19 استعلام آخر 640 (عرض 81 فقط)، ليست تغطية كاملة أو freshness. لا قبول من حجم الفهرس؛ go/SQL/TS/CI/runtime scopes كما C13–14؛ لا إعلان تدقيق جميع الأسطر أو حذف/Commit/Push.
+
+## 4. حدود الإثبات وتصنيف التنفيذ
+المرفقان كاملا البايت؛ جميع الأقسام والفروع والجداول موجودة ومصالحة هنا مع السابق. الأدلة الجديدة في هذه الجولة: Git المحلي/remote/diff والجرد 1431 و33 SQL و38 transport و22 browser-config و10 duplicate groups، alias references ورفض SQL وvalidator references و21 boundary samples وtransport header/status source وblob plan032 وscripts.check. لم تُعد تشغيل pnpm check أو Go quick أو CI أو كل الاختبارات؛ نتائج المرفقات historical كما هي. لم يكتمل فحص دلالي لكل 1431 ملفًا، Graphify freshness/dynamic consumers، PostgreSQL/المال/الأمان/العزل الفعلي، Lenovo/Docker/watch/production، Web/Android/iOS/التوقيع أو تحقق جميع أدوات UI/UX. لا ادعاء ضرر مالي فعلي أو استغلال أو اكتمال 100% للمشروع؛ لا تنفيذ إصلاح أو تعديل أو Commit/Push داخل Samrim أو تغيير بيانات/تشغيل. تحديث الحزمة وحده مأذون. قرار ترتيب التقرير وتصحيح التصنيفات تحليلي؛ التنفيذ عند الملاك الحالية والقضايا المالكة تحت #14 وProject #5، #34/#78 بحسب نطاقهما، وفق التفويض وحقوق التاريخ والبيانات. لا حذف عشوائي أو إعادة تصميم السليم أو استعادة المستبدل.
+
+======================================================================
+المصالحة الرابعة السابقة محفوظة أدناه؛ حالاتها تاريخية عند التعارض.
+======================================================================
+
+# BTHWANI — المصالحة الرابعة: السلوك والضرورة المعمارية — 2026-12-10
+
+تقرير تشخيصي تابع للفهرس 01 والملاك الحية وProject #5؛ لا سلطة أو سجل متابعة أو أمر حذف جديد. الأصول محفوظة حرفيًا؛ تُقرأ الحالات التاريخية بحسب مرشحها ولا تُضاعف الأعمال بسبب التداخل.
+
+## 1. المدخلات والحقيقة الحية
+A = 11-Expanded-Behavioral-and-Structural-Audit-Source.txt = Pasted text(20261210-015028).txt؛ 1166 سطرًا، 53955 بايت، SHA256 abfa66b5ee49faa07b32c7d4d8934867625e1a6471fe2b2ceb005dd5f8f5704a.
+B = 12-Deep-Structural-and-Deletion-Audit-Source.txt = Pasted text (2)(20261210-015054).txt؛ 747 سطرًا، 36843 بايت، SHA256 fb2913d4e803bd5f44dd7723d2548a6b0950037a0fd73be0526f0fa3d0bae367.
+تطابق SHA256 مع المرفقين حرفيًا. A1–60 وB1–12 وفروعها وخلاصاتها محفوظة. المعرفات هنا إحالات تقريرية فقط، لا معرفات أعمال.
+Surface D:\samrim: HEAD وupstream وls-remote origin للفرع codex/runtime-acceptance-20261209 = bb49f07132d1319d4f5f5cb269daa774ccb3cd89؛ Worktree بلا تعديلات ظاهرة. git diff --name-status من fb194ffeedd85bbb5ad9c2b8d9f7b2d4b4a7e102 أظهر M governance/engineering.md فقط. أدلة الكود السابقة ترتبط بالـblobs غير المتغيرة؛ لا تعني إعادة تشغيل الفحوص أو قبول المرشح. التغيير الحوكمي dependency-led secure vertical development: لا تجميد شامل أو تجميع طبقي أو تأجيل أمن؛ لا إصلاح للكود بمجرد تعديل القانون.
+الجرد المعاد: 1431 ملفًا متتبعًا، 49 tools، 99 specs موزعة على 34 مجلدًا فريدًا متتبعًا. تصحيح 33 المذكور في قسم 4/ي من المصالحة الثالثة؛ لا خلط بين أرقام المواصفات وعدد المجلدات. أعيد فحص مواضع Push وتركيب DSH وموقع Captain وSQL السحب والتعويض وبصمة قالب 032. بقية أدلة المرفقين تاريخية محددة النطاق؛ Docker وCI وGraphify وKnip وغيرها لم تعد تشغيلها هذه الجولة. التصنيف: SOURCE-CONFIRMED محتوى مثبت؛ DESIGN-RISK أثر محتمل؛ CAPABILITY-GAP قدرة ناقصة؛ REVIEW ضرورة غير محسومة؛ HISTORICAL دليل سابق. لا تحويل الأخيرين إلى حذف تلقائي.
+
+## 2. مصالحة A1–A60 بحسب الأساس المالك
+### DSH Notifications — P0 بحسب أثر الخصوصية والحقوق
+A1 SOURCE-CONFIRMED/CAPABILITY-GAP: services/dsh/backend/internal/notifications/push_delivery.go يحوي NewPushDispatcher وExpoPushSender وDispatch؛ لا إنشاء Dispatcher أو ربط إرسال خارج الاختبارات ظاهر في البحث. owner_routes.go:120–127 يركب inbox/devices فقط. REFOUND مسار الإشعار من حدث المالك الملتزم إلى التسليم؛ لا خدمة/Inbox بديلة.
+A2 SOURCE-CONFIRMED: :294–314 delivered map محلية غير دائمة وغير مشتركة؛ لا تنظيف مثبت؛ تفقد الحالة عند restart. استئصال الحالة غير الصالحة بعد انتقال آمن إلى أساس المالك.
+A3 SOURCE-CONFIRMED للمسار، DESIGN-RISK للأثر: :316–401 unlock بعد lookup وقبل send ثم lock عند التخزين. إثبات تزامن/failure/restart، لا ادعاء إرسال مكرر فعلي أو exactly-once مع مزود خارجي.
+A4 SOURCE-CONFIRMED: :205–211 ticket ok -> PushDelivered والاختبار يثبت الدلالة الخطأ. المرجع الرسمي https://docs.expo.dev/push-notifications/sending-notifications/ (اطلاع 2026-12-10): ticket قبول Expo؛ receipt ok قبول FCM/APNs لا وصول الجهاز. فصل الحالات والنقل عن Inbox read state؛ لا قبول وظيفي من ticket.
+A5 DESIGN-RISK: :338 intentID|deviceID بلا actor/role/provider/binding generation صراحة؛ إثبات injectivity وتبديل الحساب/التوكن/الجيل قبل التغيير.
+A6 CAPABILITY-GAP: عقد expo/fcm، التنفيذ المفحوص Expo فقط؛ missing sender -> UNCONFIRMED. لا قدرة معلنة بلا تشغيل مثبت ولا مزود موازٍ غير لازم.
+A7 نطاق الأساس الكامل: notifications/{push_delivery.go,push_delivery_test.go,push_devices.go,repository.go,http.go}، schema/70_notifications.sql، SDK push-devices/notifications، expo-experience push-registration/notification-settings/notification-inbox/state، Customer/Captain notifications وMerchant workspace، spec029. KEEP تسجيل/إبطال الأجهزة المستخدم؛ اثبت recipient/intent/dedup/retry/rebind/receipt ورفض الصلاحيات والتسليم الفعلي. A30/A53 مرتبطان بالأساس نفسه.
+
+### Captain location — P0 خصوصية
+A8 SOURCE-CONFIRMED: background-location-tracking.ts:286 activeSink = options.onSample ?? null؛ dispatch/captain-home-screen.tsx:42 يستدعي start بلا sink. عينة بالذاكرة بلا مستهلك DSH مثبت؛ الغرض أولًا، لا جمع غير لازم. لا استنتاج إرسال موقع للخادم.
+A9 DESIGN-RISK: activeMission/activeSink/activePlatform ذاكرة JS بينما OS task قد يستمر؛ إثبات cold start/headless/termination/recovery.
+A10 SOURCE-CONFIRMED للمسار: :144 و153 لا stop عند غياب mission وactivePlatform null؛ _layout registerTask لا يملأ المتغير؛ أثر النظام يحتاج تجربة فعلية. fail-closed.
+A11 SOURCE-CONFIRMED تركيب: Home useEffect مشروط ready؛ protected-route.tsx:35/47 يطلب stop عند عدم القبول/logout. ليست Home مسار الإيقاف الوحيد، لكن استقلال عمر المهمة غير مثبت؛ أعد تأسيس lifecycle من حقيقة DSH وIdentity.
+A12 SOURCE-CONFIRMED: catch(() => {}) في _layout وprotected-route وcaptain-home-screen وtracking؛ فصل طلب stop عن تحققه والنتيجة المجهولة؛ لا إخفاء خطأ حماية.
+A13 DESIGN-RISK: already-running يعيد ربط mission؛ تحقق عينات النظام المتأخرة/generation/timestamps وتبديل الحساب والمهمة.
+A14 REVIEW: spec030 In Progress، أربع مهام معلّمة؛ لا إثبات قبول Android/iOS كامل من ذلك. نطاق متأثر: app.config وdefine-bthwani-expo-app، TaskManager/location permissions، access/dispatch، background-location-tracking.test.mjs، spec030؛ توقف فعلي بعد الإلغاء/logout/expiry/restart/failure، ولا تفعيل غير مأذون.
+
+### واجهة السحب والمال — WLT وOperator، P0
+A15 SOURCE-CONFIRMED: withdrawal-compensation-review.tsx لا يظهر فيه pending-command.ts أو journal دائم. REFOUND lifecycle/unknown/recovery؛ تقييم صلاحية reuse لأساس DSH قبل استعماله في المال، لا سجل موازي.
+A16 SOURCE-CONFIRMED: wdOpId يدوي؛ فصل الهوية التقنية للأمر عن إدخال مرجع العمل وثبات pending identity في retry/reload.
+A17 SOURCE-CONFIRMED في UI: لا disable أو قفل ظاهر أثناء submit؛ لا ادعاء خصم مكرر دون اختبار WLT.
+A18 SOURCE-CONFIRMED: withdrawalData/compData تبقى عند تغيير id أو فشل قراءة؛ ربط العرض بالسياق وإبطال القديم.
+A19 DESIGN-RISK: AbortSignal.timeout مستقل لا يضمن latest context؛ اختبر out-of-order/actor switch/close.
+A20 SOURCE-CONFIRMED: 409 منفصل ورسالة عامة لبقية الأخطاء؛ unknown outcome لا يعني رفضًا؛ استرداد حقيقة المالك قبل تكرار أثر.
+A21 SOURCE-CONFIRMED: setWdMessage بعد write دون readback/invalidation ظاهر؛ إثبات حالة WLT الدائمة.
+A22 REVIEW: بحث اسم الشاشة/route لم يجد اختبار رحلة مخصصًا؛ SDK cancellation/admission موجودة. لا تعميم غياب جميع التغطية؛ Playwright فعلي ورفض/reload/انقطاع.
+A23 CAPABILITY-GAP: manual_withdrawal_compensation.go/serving.go/runtime_admission.go، SDK manual-withdrawal-compensation.ts، SQL80، spec033. KEEP الحجب المقصود؛ لا قبول يتجاوز القدرة. يندمج مع 06 بند1–2.
+
+### SQL والحقوق — WLT، P0
+A24 SOURCE-CONFIRMED/REVIEW: schema/80:314–319 grants لدور runtime للدوال release/reconcile/compensation؛ أوليان لا Go serving ظاهر، مستهلكون test وruntime_admission. least privilege؛ لا ادعاء استغلال خارجي أو إلغاء حماية.
+A25 SOURCE-CONFIRMED: p_release_evidence :162/177 يفحص الصيغة فقط دون حفظ أو مقارنة replay في release:160–213. REFOUND provenance/immutable evidence/replay equality.
+A26 SOURCE-CONFIRMED للفجوة المحلية، REVIEW للسلسلة: reconcile:217–283 يفحص ويحفظ المراجع والأدوار، لا يتحقق داخل الدالة من صحة الأصل الخارجي. تحقق verified destination/transfer/statement/authority قبل الأثر؛ لا استنتاج تزوير فعلي.
+A27 CAPABILITY-GAP: record_order_refund_compensation :287–308 دائمًا 55000 بعد التحقق؛ KEEP الرفض حتى الأدلة؛ إزالة السقالات غير اللازمة أو إتمام قدرة عمودية مثبتة. نفس 06 بند2.
+A28 REVIEW: runtime_admission.go fingerprints للقدرات الناقصة؛ التحقق الأمني المستقل ليس سلطة موازية بذاته. least privilege/تكلفة/ضرورة دون إضعاف الحماية.
+A29 SOURCE-CONFIRMED forwarding: schema/10_projections.sql available_order_wallet_yer -> available_customer_wallet_yer؛ مستهلكون 50_captain_cod_coverage.sql/runtime_admission.go/order_reservation_integration_test.go؛ DELETE alias بعد نقل الكل وإثبات التكافؤ وترحيل آمن.
+قبول الأساس: SQL معزول أصلي؛ race مع checkout/reversal، replay بأدلة مختلفة، unknown، الأدوار والرفض والrollback/ledger/readback. لا فتح settlement/compensation المرفوضة. نتائج 06 عن VERIFIED destinations وrecorded_at/Unicode تحفظ مستقلة.
+
+### DSH composition
+A30 SOURCE-CONFIRMED: cmd/dsh/owner_routes.go:111–133 يركب inbox/push devices داخل c.captain رغم الأدوار الثلاثة؛ main.go يربط VerifyPushDeviceStorage بـCaptain. مصفوفة أعلام/roles/isolation وإزالة التبعية غير اللازمة.
+A31 SOURCE-CONFIRMED تكرار، REVIEW الفصل: configuredOwnerCapabilities وmain/employees/captain_tls/store_availability_isolation تكرر قراءة DSH_ENABLE_ISOLATED_*؛ Compose مدخل الإعداد. مصالحة effective config دون دمج حدود TLS/DB المستقلة.
+A32 SOURCE-CONFIRMED: active():43 يغفل interest؛ mount interest داخل c.captain:133؛ أثبت التبعية التعاقدية وارفض إعدادًا غير صالح أو افصل القدرة.
+A33 REVIEW: main/owner_routes/employees/store_availability_isolation/captain_tls وcustomeraccess/runtime/employees/runtime/ownerschema/runtime. فحص startup/storage/request/authorization لا حذف بالاسم. يندمج مع 05/06/09 admission وACL.
+
+### Control Panel routes
+A34 REVIEW: app/(workspace)/.../[id]/page.tsx نمط Next-like رغم React Router اليدوي/Vite. احذف التجزئة التي لا تضيف composition/lazy/gate/query، لا إعادة تسمية شكلية.
+A35 SOURCE-CONFIRMED: operator-routes.ts مع href/action/to literals في workspace-registry وforms/links؛ router وVite يستعملان التعريف المركزي. نقل النصوص دون دمج metadata أو تفويض UI مع Identity؛ نفس 06 بند15 و09 قسم4/ز.
+A36 REVIEW: access/page، hr/page وhr/employees/page، operations/page، catalog/page وproducts/page، operations/stage-targets/page وpolicies/stage-targets/page. افحص جميع المستهلكين؛ طول الملف لا يحسم.
+A37 REVIEW: /catalog و/catalog/products -> PublishedOffers مع pathname مختلف؛ تحقق فرق navigation قبل حذف المسار.
+A38 SOURCE-CONFIRMED بقايا/REVIEW التزام: LegacyFinanceRedirect ومسارا partner-store-commissions/partner-commission-receivables؛ DELETE بعد انتهاء الحقوق/الروابط، KEEP Finance gate؛ نفس 06 بند16.
+قبول: host404/case/query/refresh/back/lazy/permissions/deep links.
+
+### Customer city
+A39 SOURCE-CONFIRMED: service-city-label.ts switch sanaa/aden/default؛ DSH schema/00_marketplace service_cities يحفظ id/active/timezone، discovery/cities.go يعيد ids، public-discovery.ts listPublicCities -> PublicPage<string>. REFOUND بيانات عرض المالك إذا تطلب Product مدنًا ديناميكية؛ لا قائمة مدينة موازية أو فرض اللغة.
+A40 نطاق: addresses-screen/delivery-address-review/service-city-scope/store-detail-screen/stores-screen؛ Control Panel policy-city-directory مستهلك إضافي. إثبات pagination/revision/locale/مدينة جديدة ونقل جميع المستهلكين.
+A41 SOURCE-CONFIRMED forwarding/REVIEW التزام: apps/customer/app/home.tsx LegacyHomeRoute -> /؛ DELETE بعد إثبات عدم وجود حق deep link قائم.
+
+### SDK/shared/transport
+A42 SOURCE-CONFIRMED/REVIEW: packages/expo-experience/src/index.ts يعيد تصدير theme من design-system/theme؛ root "."/main/types في package.json؛ لم يظهر import جذري TS/TSX تشغيلي في البحث. افحص dynamic/build/package resolver قبل حذف root exports، KEEP subpaths والحزمة اللازمة.
+A43 SOURCE-CONFIRMED تكرار ميكانيكي، REVIEW الدلالة: integer في catalog-import/city-policies/customer-addresses/store-availability؛ requireContext في customer-addresses/favorite-stores/notifications؛ invalid owner response في customer-cart-directory/customer-checkout-review/favorite-stores/notifications؛ validText في captain-interest/employees/merchant-profile/store-captain-membership وWLT beneficiary-settlement (B4.1). استعمل wire-values/owner-error/response وIdentity المالكين دون generic engine أو دمج تحقق ثقة مستقل.
+A44 SOURCE-CONFIRMED اختلاف/REVIEW: Merchant employees/employee-transport وstores/store-availability-transport/store-profile-transport requireScope؛ أثبت نفس Actor/Store context والحقوق.
+A45 SOURCE-CONFIRMED: catalog-import-data.ts readCatalogCsv/createCatalogImportSource مستهلكات اختبارية ظاهرة؛ التطبيق readCatalogFileBytes/decodeCatalogCsvBytes/previewCatalogCsv/createCatalogImportSourceFromRows؛ digest مكرر. DELETE بعد نقل التغطية للـCSV/XLSX الفعلي وعدم إضعاف بصمة المصدر.
+A46 REVIEW: Captain dispatch-transport/wallet-transport/captain-settlement-transport؛ Customer address-transport/cart-directory-transport/checkout-review-transport/wallet-read. 08 جرد 20/534 nonempty lines يستثني wallet-read؛ لا حذف native/web/composition اللازمة.
+B2.6 إضافة: Go identityFailure في DSH employees/http.go وnotifications/http.go وWLT wallet/response.go؛ تحقق معنى HTTP وأعد استخدام المالك نفسه دون cross-service private dependency.
+B4.2–4.3 إضافة: customer-owner-session/identity-gate-controller/merchant admission/captain admission/DSH private-owner-request وoperation-attempt/Identity persistent-sessions وrole-admission/WLT request-admission/http-json. اندماج مع 06/08 لا BFF أو محرك جلسة إضافي.
+
+### Identity
+A47 REVIEW: native-credential-storage/isolated-session-storage/native-session/persistent-sessions/browser-sessions/sessions/role-admission؛ ترحيل credentials التاريخية بعد إثبات الحقوق؛ KEEP حدود الثقة.
+A48 DESIGN-RISK: browser_owner_grant.go مفتاح AES في ذاكرة العملية، grants قصيرة؛ اختبر restart/multi-instance/expiry/replay/key rotation وفق deployment؛ لا ثغرة مثبتة.
+A49 REVIEW: نحو 30 ملفًا غير اختباري/مولد في session؛ قائمة A49 كاملة في 11، browser grants/session/http، persistent/http، context، retirement، issued role، captain/merchant admission، customer phone، operator passkey/recovery/bootstrap/permissions/review، request/runtime admission. لا حكم حذف من العدد.
+
+### المواصفات والفحوص والبيئة والحوكمة
+A50 SOURCE-CONFIRMED: specs/032-wlt-settlement-intake-http-and-sdk/plan.md = .specify/templates/plan-template.md، Git blob ee04d9fb03bbf4b7c4debf7da003afd5e7bf6855 (أعيد التحقق). REFOUND الخطة المطلوبة، KEEP القالب الأصلي؛ مكرر 01/06/07.
+A51 SOURCE-CONFIRMED: spec031 spec فقط؛ spec032 plan قالب بلا tasks. مراجعة المراحل المنطبقة لا مستند شكلي.
+A52 HISTORICAL: check:contracts/Workspace/check:apps:source PASS على fb194ffee، 631 source files/0 boundary findings، RTL 340؛ localGoVerified=false/EAS SOURCE_ONLY/native build/signing/runtime NOT_RUN. نجاح نطاق فحص لا قبول دلالي.
+A53 SOURCE-CONFIRMED: push_delivery_test.go يتوقع PushDelivered من ticket؛ يعالج مع A4 لا عيب مستقل إضافي ولا حذف اختبار حماية.
+A54 REVIEW: verify-workspace/check-go/run-coverage/source-test-discovery/source-snapshot/ts-resolver/graphify-local/generate-openapi-operations/verify-app-identity/verify-application-boundaries/verify-rtl/define-bthwani-expo-app. B5 يضيف verify-ci-candidate.sh/web-document/web-http/web-smoke-environment/verify-operator-http/verify-expo-web-http/expo-spa-document/verify-secrets. جميعها تفصيلًا في 12/01/03/07/09؛ لا حذف إلا بعد إثبات ضرورة/بديل أصلي وتغطية سلبية.
+A55 HISTORICAL عيب مرصود: Filename too long في node_modules/.pnpm Expo Camera/Image iOS؛ مصالحة Windows/filesystem/pnpm، لا تعديل الحزم الخارجية.
+A56 REVIEW: peer contexts متعددة لإصدار Expo نفسه؛ ضرورة peer dependencies/resolver/frozen lock قبل حذف.
+A57 REVIEW: .nx، .specify integrations cache/workflows/runs، apps/{captain,customer,merchant}/.expo وdist، control-panel/dist/test-results/tsbuildinfo. وجودها لا يثبت تقادمها؛ احم active consumers/evidence. .env.local/.env.live/secrets.local.mobile.json محمية.
+A58 REVIEW: 19 governance/AGENTS/structure/infra نحو430 KiB تاريخيًا؛ مالك وحيد للقواعد، لا حذف من الحجم أو قانون إضافي.
+A59 REVIEW/HISTORICAL: docs/reference/{REFOUNDATION-EXECUTION-HISTORY-20261118.md,DONOR-GOVERNANCE-SECTION-CENSUS.md,DONOR-SERVICE-SQL-SOURCE-CENSUS.md,intelligence-implementation-reference.md,vooo-product-reference.md,OPENAPI-DONOR-CONTRACT-INVENTORY.md,HISTORICAL-CONTROL-PANEL-REQUIREMENTS.md}. حماية الحقوق والأرشيف والتاريخ، حذف المستبدل المثبت بعد مصالحة GOVERNANCE_CUTOVER؛ NOT_READY لا يمنع مستقلًا مأذونًا.
+A60 REVIEW: 34 specs dirs/99 files؛ B6 سلاسل 018–025 و026–028/031–033؛ لا دمج عشوائي أو سجل متابعة بديل.
+
+## 3. تغطية B1–B12 والفروع والمعلومات الفريدة
+B1: الجرد والتوزيع السابق محفوظ (DSH backend238، Customer src133، Control Panel src101، DSH clients91، Identity backend77، Merchant src76، WLT backend70، Captain src50، WLT clients38، Control Panel app36). الإجمالي أعيد إثباته، التوزيع قياس سابق.
+B2.1–2.6 -> A50/A51، A45، A43، A43، A43، Go identityFailure (امتداد A43–46). لا دمج validation عبر حدود الثقة.
+B3.1–3.3 -> A29/A41/A38. B3.4: employee-registration-recovery.ts مسار fingerprint تاريخي يحمي pending ops؛ DELETE بعد إثبات انتهاء الحق/انتقال العملية لا تكرار الأثر المجهول. B3.5 -> A47. B3.6: bthwani.stage4.{customer,merchant,captain,operator}.theme في layouts وoperator-appearance-provider وverify-app-identity؛ مفاتيح بيانات مستمرة لا دليل قبول مرحلة؛ REVIEW جدوى الترحيل، KEEP التوافق اللازم.
+B4.1–4.3 -> A43/A44/A46/A47–49؛ HTTP/JSON primitives فقط، SDK المالك مباشرة؛ لا BFF/طبقة جديدة أو دمج Web/Native عشوائي.
+B5/5.1–5.3 -> A54، قائمة الأدوات الـ19 في 12 كاملة؛ windowsPlatformOwners قائمة 9 وتوقع الاختبار؛ run-coverage/CI/graphify scope مرتبط بـ09 السابقة. أحجام اختبارات generate-openapi-operations 56.5 KiB، ci-workflow 54.7، source-test-discovery 43.8، verify-application-boundaries 30.9 تقريبية تاريخية. PostgreSQL verify-owner-postgres-ci.sh/verify-isolated-postgres.ps1/test-owner-postgres-output.sh نحو147 KiB بعد حذف سابق؛ لا إعادة runner/inventory المحذوفة في fb194ffee، لا حذف بالحجم.
+B6.1–6.2 -> A50/A51/A60؛ سلاسل المواصفات كاملة في 12؛ حفظ المتطلبات الفريدة وعدم فرض دمج.
+B7 -> A59؛ أحجام 239/213/111/74/32 KiB تاريخية تقريبية، لا إتلاف حقوق.
+B8 -> A58؛ المرجع Anthropic مساعد لا سلطة، لم يعد تحليل PDF في هذه الجولة.
+B9 KEEP/REVIEW: metro.config.cjs الثلاثة و+not-found.tsx و_sitemap.tsx وtsconfig.json للخدمات/الحزم متطابقة حسب دليل المصدر؛ لا مولد أو حذف native entrypoint بالتطابق وحده. operator-browser-fixture.mjs تحت apps/control-panel/tests يعزل SDK/HTTP، والآخر تحت tests/operator-runtime يشغل Vite/Chromium/Playwright؛ اختلاف مسؤولية مثبت في الفحص السابق، لا حذف بالاسم.
+B10 جميع مناطق الجدول الـ20: DSH backend/internal، Identity session، WLT wallet، service database/contracts/clients، Operator app/features، Customer/Merchant/Captain features، expo-experience/device-readiness/design-system/recovery-lock/http-json، patches، .github/workflows، infra/compose.yaml، .nx. تتداخل مع الـ82 منطقة السابقة لا زيادة عدد عيوب؛ لا إسقاط أي نطاق.
+B11 HISTORICAL: Knip6.34.0 عادي/cycles بلا findings، production 25files/12exports/4types، بعضها build/test/internal؛ Graphify0.9.126 تشخيصي freshness غير مثبت؛ لا حذف تلقائي. MA Commander ENOSPC سابق، BCD متاح. 
+B12 والخلاصة: ترتيب تحليلي لا مراحل عالمية؛ P0 المال والخصوصية والأمن والتزامن، تطوير عمودي بحسب الاعتماديات الحقيقية، DELETE للزائد المثبت بعد الانتقال، REFOUND للضروري المعيب، KEEP للسليم الضروري. لا سجل موازٍ أو بوابة إدارية أو تأجيل حماية. 
+
+## 4. الحدود والتحقق
+المرفقان كاملا البايت، جميع البنود والأقسام مصالحة مع 01–10؛ هذا إثبات اكتمال نقل لا اكتمال فحص 1431 ملفًا. لم يُعد تشغيل جميع SQL/Go/TS/CI/Docker والرحلات أو Lenovo/Android/iOS؛ لا ادعاء قبول أو استغلال فعلي أو خسارة مالية. الأولويات والتصنيفات قرار تحليلي للتقرير، وليست تفويضًا. لا تعديل المستودع أو البيانات أو التشغيل أو Commit/Push. يبقى إثبات المستهلكين والعقود والحقوق والمنع والرحلات والأثر الدائم عند الملاك الحية.
+
+======================================================================
+المصالحة الثالثة السابقة محفوظة حرفيًا أدناه؛ حالاتها تاريخية عند التعارض.
+======================================================================
+
+
+# BTHWANI — مصالحة التدقيق وملحق الأدلة — 2026-12-10
+مرجع تشخيصي خارج المستودع، تابع للفهرس 01 وليس مصدر متابعة أو قانون أو قبول. جُمعت المرفقات الثلاثة والنص الخاص بـAdmission؛ لم يُسقط أي نطاق من 82 منطقة التدقيق، ولا نتائج 06 المالية أو 07 أو 08. تحفظ التقارير التاريخية، ولا تعاد تسمية الاحتمالات عيوبًا مؤكدة.
+
+## 1. مصالحة المصدر والمدخلات
+- Pasted text(20261210-014901).txt: 894 سطرًا، 52,023 بايت، SHA256 cc39314036e74570183f9de93c6367627d4316c5bcbd76f8f1cd1ed1440a24fe. صيغة أصلية من تقرير التشغيل وإعادة التأسيس؛ 05 يحفظ مضمونًا تاريخيًا مرتبطًا مع نص Admission، ولكن لا يحتوي النص الحرفي الكامل لهذه النسخة. حفظت الأصل بلا تعديل في 10. لا يمثل 10 قائمة عمل إضافية.
+- Pasted text (2)(20261210-014931).txt: 591 سطرًا، 35,017 بايت، SHA256 fc1d4a34976e585e5e63b9b0b8d9a311e860bf3299531ed16f3cf0573b450a64. تحقق احتواء 01 على كامل النص الحرفي؛ لم تكرر نسخة أخرى.
+- Pasted text (3)(20261210-014943).txt: 571 سطرًا، 33,580 بايت، SHA256 98be11702fbfd3699f48c065d5230ac69fd0ff1bdda2389ce4fa1a85d3a649bd. محفوظ بالكامل بعد قسم المصالحة أدناه، بما في ذلك جدول الأساسات الـ82 والحدود.
+- نص Admission المباشر: 05 يحتوي قسم الأنواع الأربعة، العدد التاريخي 32، مفاتيح البحث، الجدول المستهدف والمرشح 666531f9e0d1b6a4a4c9b3debb7968b3cd6afa34. مصالحة العدد ومساراته الحالية في القسم 3. لا حذف بناء على الاسم.
+- ملفات 02–08 القائمة تحفظ التفاصيل الفريدة عن المال/SDK/SQL/الاختبارات/التاريخ/النقل. لم تُستبدل بأي ملخص فاقد.
+
+## 2. الحقيقة الحية عند هذه الجولة
+Surface: D:\samrim، branch codex/runtime-acceptance-20261209، HEAD = upstream = remote = bb49f07132d1319d4f5f5cb269daa774ccb3cd89. 1431 ملفًا متتبعًا؛ لم تظهر تعديلات محلية. Git diff من fb194ffeedd85bbb5ad9c2b8d9f7b2d4b4a7e102: governance/engineering.md وحده (+10/-2). التغيير المنشور يقر التطوير العمودي الآمن المرتبط بالاعتماديات الفعلية، وتأسيس الأمن والهوية مبكرًا قبل السلوك المحمي مع عدم فرض اكتمال كل Identity أو كل طبقة قبل العمل المستقل، ورفض التجميع الطبقي المؤجل. لا يُعد إصلاحًا للكود أو قبولًا. إعادة استخدام أدلة المصدر السابقة مقيدة بالمسارات والمدخلات غير المتغيرة؛ لا تعني إعادة تنفيذ الفحوص على المرشح الجديد.
+CI الحالي: https://github.com/bthwani2-boop/samrim/actions/runs/48451201148 انتهى بنجاح كـWorkflow؛ الفهرس 01 يبين أن Validation وDevelopment diagnostics فقط نجحا وأن Full CI وبقية الوظائف المعنية لم تنفذ. لا تعميم للقبول.
+الفحوص التاريخية على fb194ffee: pnpm check=0؛ 208 ملفات اختبارات مكتشفة (199 source + 8 operator-runtime + 1 local-developer) وليس تنفيذًا لـ208؛ 10 اختبارات Design System ناجحة؛ Typecheck للمشاريع الـ12؛ Biome 686 ملفًا، 2,216 info و2 warnings (2,198 diagnostics مخفية بحد المخرجات؛ ليست أخطاء إضافية مستقلة)؛ pnpm audit --audit-level high لم يبلغ عن ثغرات معروفة؛ Knip PASS ضمن تكوينه؛ اختبار Picomatch 10/10 على المكتبة المرقعة. لا دليل على جميع الاختبارات أو تاريخ Git الكامل أو تشغيل Android أو التوقيع أو الرحلات الفعلية.
+
+## 3. Admission — الجرد الحي الكامل
+32 عند 666531f9؛ إزالة specs/002-stage5-admission/{spec.md,plan.md,tasks.md} في 8b1b1cd430678a7e56fdbf858074a0f1bdaa3694 ونقل المتطلبات الفريدة إلى specs/002-captain-interest. عدد ملفات admission الحالي 29، منها 11 ملف تطبيق (Captain 7، Merchant 4) و18 ملف خدمات (DSH 5، Identity 9، WLT 4). المسارات كاملة:
+apps/captain/src/features/access/admission-contract.ts
+apps/captain/src/features/access/admission-transport.ts
+apps/captain/src/features/access/admission-transport.web.ts
+apps/captain/src/features/access/browser-admission.test.mjs
+apps/captain/src/features/access/browser-admission.ts
+apps/captain/src/features/access/native-admission.test.mjs
+apps/captain/src/features/access/native-admission.ts
+apps/merchant/src/features/access/admission-transport.ts
+apps/merchant/src/features/access/merchant-admission-provider.tsx
+apps/merchant/src/features/access/merchant-browser-admission.test.mjs
+apps/merchant/src/features/access/merchant-browser-admission.ts
+services/dsh/backend/internal/captainstanding/route_admission_test.go
+services/dsh/backend/internal/customercart/command_admission_test.go
+services/dsh/backend/internal/employees/route_admission_test.go
+services/dsh/backend/internal/stores/policy_admission_test.go
+services/dsh/clients/catalog-admission.ts
+services/identity/backend/internal/session/captain_admission.go
+services/identity/backend/internal/session/captain_admission_integration_test.go
+services/identity/backend/internal/session/merchant_admission.go
+services/identity/backend/internal/session/merchant_admission_integration_test.go
+services/identity/backend/internal/session/merchant_admission_test.go
+services/identity/backend/internal/session/request_admission.go
+services/identity/backend/internal/session/runtime_admission.go
+services/identity/clients/role-admission.ts
+services/identity/contracts/openapi/paths/captain-admission.yaml
+services/wlt/backend/internal/wallet/request_admission.go
+services/wlt/backend/internal/wallet/runtime_admission.go
+services/wlt/clients/request-admission.test.mjs
+services/wlt/clients/request-admission.ts
+
+فئات التحليل: Runtime = صلاحيات قاعدة البيانات وفحص التشغيل؛ Request = العقود وHTTP/JSON وSDK والمسارات والتفويض؛ Application = session/role/browser/native/transport/provider؛ Stage = بنية إدارية تاريخية أزيل مسارها، مع عيب متبقٍ في نقل وصف Server Action. اختبارات route/command/policy وعقد captain-admission ليست محركات قبول إدارية لمجرد الاسم.
+مفاتيح البحث الكاملة: admission, acceptance, gate, preflight, candidate, receipt, evidence, proof, verify, guard, bootstrap, orchestrator, launcher, controller, lifecycle, snapshot, stage, readiness, cutover, bridge, adapter, transport, provider, legacy, fallback, compat. توسع كذلك إلى journal, recovery, scope, policy, resolver, registry, isolation, owner-request/response, wire, contract, fixture, seed, projection, composition, context. 117 و222 جردان متداخلان؛ لا جمع عددي ولا استنتاج عدم الضرورة.
+
+## 4. مصالحة العيوب والأدلة (ترجع التفاصيل الكاملة إلى 01، 05–08 والملحق)
+أ. SOURCE-CONFIRMED: مواصفات Captain Interest الثلاث ما زالت تحمل server rendering/Server Action، بينما صفحة registrations الحالية تستعمل createBrowserCaptainInterest واتصالًا مباشرًا. أعد فحص متطلبات CAP-INT-01..04 والحقوق والخصوصية والرفض وunknown outcome وpagination. REPOSITORY-STRUCTURE.md: وصف src/server يحتاج مراجعة منفصلة لا افتراض أن مجرد السماح بمسار يعني مخالفة. عيب نقل سابق مثبت؛ لا إعادة المجلد المتقاعد. المصدر: specs/002-captain-interest/{spec,plan,tasks}.md، apps/control-panel/app/(workspace)/captains/registrations/page.tsx.
+ب. SOURCE-CONFIRMED: رابط specs/001-customer-store-discovery/plan.md إلى apps/customer/src/features/discovery غير موجود؛ المتجر والمفضلة في features/stores. ثلاثة نتائج Markdown أخرى كانت أخطاء تحليل بسبب الترقيم العربي، ليست عيوبًا.
+ج. SOURCE-CONFIRMED: ترقيعا Picomatch ما زالا في pnpm-workspace.yaml:39–40 مع lock واختبار يفرضهما. التقرير الأول يذكر 19 نوفمبر، والتقرير الثالث يميز 18 نوفمبر سحبًا و19 نوفمبر تحديث السجل؛ لا أقدم هذا التاريخ كتحقق خارجي جديد. راجع GH Advisory/CVE upstream قبل قرار إزالة حماية؛ افحص المبرر المستقل والسلوك ثم pnpm والـExpo/Metro/Vite/Knip. ZIP/Hermes مستقل؛ لا حذف قبل إثبات استيراد Merchant الحقيقي.
+د. WARNING: native-admission.ts:382 يحوي non-null assertions اثنين في sign-out/cleanup؛ لا انهيار مثبت. افحص دورة الجلسة/الهوية/الإلغاء والتزامن بدل ترقيع السطر. Biome infos ليست 2216 عيبًا وظيفيًا مثبتًا.
+هـ. SOURCE-CONFIRMED: tools/dev/run-coverage.mjs:113–130 يلتقط snapshot للمستودع كله ثم يقارن candidate كاملًا قبل وبعد الاختبار المحلي؛ 12 مشروعًا تستخدم --project. هذا اقتران موثق بين العمل المستقل وإثبات المرشح. قياس الهدر/إعادة إنتاج الإبطال لم ينفذ. فصل محرك الاختبار المحلي عن exact-candidate evidence، مع حفظ discovery وcoverage وعدم إبطال الاختبار بتغيير مستقل غير مؤثر. source-snapshot/source-test-discovery/verify-secrets/ts-resolver/nx/package.json/CI واختباراتها ضمن الأساس.
+و. REVIEW: graphify-local.mjs:211–238 يعيد extract . --code-only --no-cluster إلى مجلد مؤقت لكل prove مع بصمة قبل/بعد، بينما sync/query تشخيصية. التكلفة غير مقاسة، التغطية FILE_NODE_MEMBERSHIP_ONLY لا تثبت العلاقات أو السلوك. استخدم native scope حيث يغطي الاعتماديات ويحافظ على حداثة المصدر وعدم تسريب الأسرار. لا محرك رسوم بديل أو بوابة يومية.
+ز. SOURCE-CONFIRMED: /captains/registrations معرف في operator-routes.ts، captain-interest-query.ts، captains-workspace.tsx؛ workspace-registry.ts يحوي مسارات نصية أخرى؛ React Router وVite host matchPath يستعملان operatorRoutes. توحيد المسار عند المالك دون حذف قواعد العرض أو صلاحيات الخادم، إثبات الروابط القديمة التي لا تزال حقوقًا قائمة. عنوان identityDevelopmentBrowserOrigin مكرر بين SDK وVite CSP وقيمة فحص مستقلة؛ تمييز الإعداد الفعلي من توقع اختبار مستقل. لا إنشاء Registry ثانٍ.
+ح. SOURCE-CONFIRMED/REVIEW: Identity session/runtime_admission.go وDSH ownerschema/runtime.go منطق ACL متشابه؛ DSH customeraccess/employees/runtime.go قوائم متطلبات جداول/أعمدة إضافية؛ WLT runtime_admission.go يقبل المعاملة ويعيد التحقق قبل أو بعد أثر. لا تساوي قائمة فحص مستقلة مع سياسة موازية. اربط GRANT/REVOKE والحقائق المالكة، اختبر revocation/race/rollback/restore، قس تكلفة الاستعلام، لا حذف الحماية قبل التكافؤ. تفصيل المستهلكين والـSQL في 01 و06 والملحق. لا خدمة ACL مشتركة مركزية.
+ط. المال والمنتج: تبقى نتائج 06 و01 عن settlement intake/refund compensation والوجهات VERIFIED وترتيب recorded_at والتطبيع Unicode/trim وتكرار توقعات الاختبارات المالية وSQL baseline والـSDK والـroutes، مصنفة بالضبط كفجوات قدرة/محتوى مثبت/مخاطر تصميم. لا استنتاج خسارة مالية فعلية أو تجاوز fail-closed. لم أعد تشغيل اختبارات المال في هذه الجولة. تجب اختبارات PostgreSQL المعزولة والرحلات وreadback والأثر الدائم وidempotency والأدوار.
+ي. الحوكمة والاختبارات: 33 مجلد مواصفات/99 ملفًا بحسب الجرد؛ جميع 16 مصدر governance وAGENTS/REPOSITORY-STRUCTURE/infra/README وSpec Kit. القوالب الناقصة، تجزئة القدرات، حالات الإنجاز المتكررة وتداخل التحقق تحتاج مصالحة عند المالك. أحجام PostgreSQL/tooling/ملفات متطابقة في التقارير لقطات تاريخية مختلفة وليست قياسًا موحدًا. عدم وجود unused في Knip لا يثبت ضرورة الملفات؛ لا استبدال أداة ضخمة بأخرى ولا حذف فحص سلوكي لإخفاء خلل.
+
+## 5. مصالحة التشغيل المباشرة الجديدة
+Docker context bthwani-lenovo. 6 حاويات Healthy. Identity f887be0b6bd5، DSH a9b3da186830، WLT ba6849843bd8، PostgreSQL e79c19b0c250، Mailpit 927bd0d13067، Payment Mock 7c4c8921b21a. تطابق RunningImage مع tag: 5/6؛ المخالفة Payment Mock فقط. الصور الثلاث وصور PostgreSQL/Mailpit تطابق الوسوم. compose config --hash '*' يطابق labels للخدمات الثلاث وPostgreSQL:
+identity 6b3501ff32ed3d2a568e03bfcd0d600aef955aa7c625c1fc18ebd6acddfc69b5
+dsh 0651529bc0f78e53f78652733367bd163b922b12ea495a4eb3015e44d852f8ab
+wlt 18574de74a2a4e5a13b52e3c5ccaa37b354ae0c5d4cef83226efe8aee2b145e0
+postgres a32a4d216e075be5eb898c21343f7925a85263c24ca371a79019fefeeaefb92d
+Payment Mock profile payment-test (تكوينه غير داخل hash الافتراضي)، running != tag؛ هذا لا يثبت أن الصورة الجديدة مقبولة أو أن القديمة خاطئة؛ دليل هوية فقط. لا إعادة إنشاء/استبدال دون إثبات smoke والعزل والحقوق. Watch: صفر عمليات docker/compose تطابق watch في Win32_Process على Surface عند الفحص؛ ليس إثبات غياب مراقبة خارج هذا النطاق. لا اعتماد على Healthy أو تطابق tag لإثبات هوية المصدر. لم أجرِ تغييرات تجريبية أو إعادة تشغيل أو prune. قياسات cache والصور القديمة في 05/10 تاريخية وليست حالة راهنة أو إذن حذف.
+اختبارات التشغيل المحفوظة من 10: كل خدمة Go منفردة، go.mod، ملفات test/docs المستبعدة، تعديل الواجهة فقط، فشل ترجمة/بدء وإصلاح، SSH انقطاع/مصالحة، استقلال GitHub، ثبات البيانات/الصلاحيات، API وWeb/Android. عدم استعادة root pnpm dev أو أي launcher بديل، عدم جعل CI/Graphify/Spec Kit/commit شرطًا لكل حفظ.
+
+## 6. حدود التقرير المحدث
+تحديث حزمة تشخيصية فقط. لم يعدل المستودع ولم يحذف شيء من الخدمات أو البيانات ولم ينشئ Commit أو Push. لا قبول 100%: لم تكتمل قراءة 1431 ملفًا دلاليًا ولا كل العقود والمعاملات والرحلات أو تكلفة المحركات؛ لا اعتبار جميع 82 منطقة عيوبًا مثبتة. لا مصدر متابعة موازٍ: Project #5 والقضايا المالكة فقط، #14/#34/#78/#32 بحسب نطاقها. ارجع للملاك الحية قبل تنفيذ أي أثر، ولا تكرر الحذف المنجز أو تعيد إحياء مسارات متقاعدة. جميع المتطلبات والمقاييس والقيود التفصيلية الواردة في المرفقات محفوظة؛ عند التعارض تتقدم المصالحة الحية المحددة النطاق لا التقارير القديمة.
+
+======================================================================
+ملحق حرفي: Pasted text (3)(20261210-014943).txt — 571 سطرًا؛ تاريخي مرتبط بالمرشح fb194ffee، وليس حالة حية مستقلة.
+======================================================================
+
+# **التدقيق الهندسي الموسع — العيوب والتشوهات على مستوى المشروع**
+
+التدقيق السابق لم يصل إلى مستوى فحص جميع محتويات الملفات والعقود والسلوكيات، بل اعتمد جزئيًا على أسماء الملفات وتداخل المسؤوليات. ولذلك لم يكن كافيًا لإثبات كل العيوب.
+
+في هذه الجولة نفذت فحوصًا إضافية على المستودع الحي، وراجعت أجزاء فعلية من الكود والتكوين والحوكمة والمواصفات والاعتماديات، ووجدت عيوبًا جديدة، بما فيها عيوب في بعض أعمال المعالجة السابقة نفسها.
+
+**المرشح الفعلي:** `fb194ffeedd85bbb5ad9c2b8d9f7b2d4b4a7e102`
+
+## **1. نتائج الفحوص الفعلية**
+
+الملفات المتتبعة
+
+# **1,431**
+
+ملفات الاختبارات المكتشفة
+
+# **208**
+
+ملاحظات Biome
+
+# **2,216**
+
+تحذيرات Biome
+
+# **2**
+
+نفذت `pnpm check` كاملًا، ونجح برمز خروج 0. لكن نجاحه لا يعني سلامة المعمارية، ولا يعني تنفيذ جميع الاختبارات المكتشفة أو اختبار جميع الوظائف الفعلية على الأجهزة.
+
+وجدت كذلك أن 2,198 تشخيصًا من تشخيصات Biome لم تظهر في المخرجات الافتراضية بسبب حد عرض النتائج.
+
+سأصنف النتائج إلى عيوب مثبتة، وفجوات إثبات، وأسس تستوجب إعادة التأسيس بعد إثبات عدم ضرورتها. لن أساوي بين مجرد الاشتباه ووجود خلل مؤكد.
+
+# **أولًا: العيوب الجديدة المثبتة**
+
+## **2. المواصفات والحوكمة لا تزال تصف معمارية تشغيل قديمة**
+
+هذه مشكلة حقيقية، وليست مجرد اختلاف تسمية.
+
+لوحة التحكم الحالية تستخدم Vite وReact Router واتصالًا مباشرًا من المتصفح بالخدمات المالكة، لكن توجد وثائق ومواصفات لا تزال تصف Server Actions والتنفيذ على الخادم.
+
+| الملف                                 | الخلل                                            |
+| ------------------------------------- | ------------------------------------------------ |
+| `specs/002-captain-interest/spec.md`  | اشتراط Server Rendering رغم تغير المعمارية       |
+| `specs/002-captain-interest/plan.md`  | وصف قراءة DSH من الخادم بدل المتصفح              |
+| `specs/002-captain-interest/tasks.md` | اشتراط Native Server Action                      |
+| `REPOSITORY-STRUCTURE.md`             | استمرار وصف طبقات خادمية محتملة داخل لوحة التحكم |
+
+تحققت من التنفيذ الفعلي داخل:
+
+`apps/control-panel/app/(workspace)/captains/registrations/page.tsx`
+
+ووجدت أنه يستخدم `createBrowserCaptainInterest` مباشرة، وليس Server Action.
+
+**هذا يشمل خللًا في المعالجة السابقة التي نفذتها أنا عند إزالة&#x20;**`002-stage5-admission`**.** نقلت المتطلبات الوظيفية، لكن لم أكتشف حينها أن جزءًا من الوصف المعماري المنقول قد تقادم.
+
+المطلوب إعادة تأسيس مواصفات الميزة كاملة وفق المعمارية الحالية، مع الحفاظ على حدود الأمان والصلاحيات والخصوصية، وحذف كل وصف يفرض استعادة البنية القديمة.
+
+## **3. مراجع داخلية تشير إلى مجلدات غير موجودة**
+
+فحصت الروابط المحلية في 136 ملف Markdown.
+
+وجدت مرجعًا مكسورًا مثبتًا داخل:
+
+`specs/001-customer-store-discovery/plan.md`
+
+يشير إلى:
+
+`apps/customer/src/features/discovery/`
+
+رغم أن ملفات الميزة الفعلية أصبحت تحت:
+
+`apps/customer/src/features/stores/`
+
+هذا دليل على أن انتقال المستهلكين والمراجع لم يكتمل بالكامل بعد إعادة الهيكلة السابقة.
+
+ظهرت أيضًا ثلاثة نتائج إضافية من فحص الروابط، لكنها ناتجة عن طريقة استخراج الروابط المجاورة لعلامات الترقيم العربية، ولذلك لا أصنفها عيوبًا مثبتة.
+
+## **4. ترقيعات خارجية لا يزال المشروع يفرضها بعد سحب مبررها**
+
+المسارات:
+
+- `patches/picomatch@2.3.2.patch`
+- `patches/picomatch@4.0.7.patch`
+- `tools/security/picomatch-redos.test.mjs`
+- `pnpm-workspace.yaml`
+- `pnpm-lock.yaml`
+
+أعدت التحقق من التنبيه الأمني الأصلي. تم سحب `CVE-2026-112366` رسميًا في **18 نوفمبر 2026**، وحُدث سجل GitHub في 19 نوفمبر، لأن التنبيه لا يمثل مشكلة أمنية وفق التقييم النهائي.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub+1
+
+
+
+إضافة إلى ذلك نفذت الآن:
+
+`pnpm audit --audit-level high`
+
+وكانت النتيجة: لا توجد ثغرات معروفة أبلغ عنها الفحص.
+
+هذا لا يثبت عدم وجود أي مخاطر أمنية، لكنه يؤكد ضرورة إعادة تقييم الترقيعين بدل فرضهما دون مبرر مستقل.
+
+## **5. تحذيرات داخل محرك جلسات الكابتن**
+
+وجدت تحذيرين فعليين في:
+
+`apps/captain/src/features/access/native-admission.ts:382`
+
+يتعلقان باستخدام تأكيدات TypeScript من نوع Non-null Assertion داخل عملية تسجيل الخروج وتنظيف البيانات المرتبطة بالجلسة.
+
+```
+await boundedCleanup(cleanupSignal =>
+  binding.onBeforeSignOut!(scope.actorId, before.bearer!, cleanupSignal)
+);
+```
+
+التحذيران مثبتان، لكن وقوع انهيار فعلي بسبب هذا السطر لم يثبت.
+
+نظرًا إلى ارتباطهما بمنظومة تسجيل الخروج وإلغاء الصلاحيات، يجب تقييم كامل دورة الجلسة والتعافي والتزامن، لا حذف علامتي `!` والاكتفاء باعتبار المشكلة محلولة.
+
+## **6. محرك قبول المصدر يربط الاختبارات المحلية بكامل المستودع**
+
+هذا من أهم العيوب المعمارية الجديدة التي اكتشفتها.
+
+قرأت كامل تنفيذ:
+
+`tools/dev/source-snapshot.mjs`
+
+ثم تتبعت استهلاكه داخل:
+
+`tools/dev/run-coverage.mjs`
+
+الآلية الحالية تلتقط حالة Git والفرع وHEAD والفهرس والملفات المتتبعة وغير المتتبعة وبصمات المحتوى، ثم تعيد التحقق منها بعد تنفيذ الاختبارات.
+
+ووجدت داخل `testSuite`:
+
+```
+const before = candidate(root, select);
+nativeTests(root, before.files, concurrency);
+checkCandidate(root, before, select);
+```
+
+وتستخدم `checkCandidate` مقارنة المرشح بالكامل قبل الاختبار وبعده.
+
+**المشكلة:** حتى اختبار محلي محدود لحزمة واحدة مرتبط ببصمة المستودع كله. تغيير غير مرتبط بالاختبار أثناء التنفيذ يمكن أن يبطل النتيجة.
+
+اختبار محلي لحزمة Design System
+
+التقاط حالة المستودع بالكامل
+
+تنفيذ الاختبار الأصلي
+
+إعادة التقاط حالة المستودع بالكامل
+
+احتمال إبطال النتيجة بتغيير مستقل وغير مؤثر
+
+وجدت **12 حزمة وتطبيقًا وخدمة** تستخدم هذا المحرك لتشغيل اختبارات المشاريع المحلية.
+
+وهذا يتعارض مع هدف استقلال التنفيذ وعدم إبطال الأعمال بسبب تغييرات غير مؤثرة في نطاقها.
+
+الارتباط الشامل مثبت من الكود. أما مقدار الهدر الزمني الفعلي وتكرار حالات الإبطال فلم أقسهما بعد.
+
+### **الأساس المطلوب إعادة تأسيسه**
+
+- `tools/dev/source-snapshot.mjs`
+- `tools/dev/source-test-discovery.mjs`
+- `tools/dev/run-coverage.mjs`
+- اختبارات هذه الأدوات.
+- أوامر `test` في المشاريع الاثني عشر.
+- إعدادات `nx.json`.
+- المستهلكون داخل CI.
+
+يجب فصل الاختبار المحلي المستقل عن إثبات المرشح النهائي للتسليم، وعدم فرض قبول عالمي للمستودع على كل اختبار محدود.
+
+## **7. محرك Graphify يعيد استخراج المشروع كاملًا لإثبات نطاق محدود**
+
+داخل:
+
+`tools/dev/graphify-local.mjs`
+
+وجدت أن دالة `prove` تنشئ مجلدًا مؤقتًا ثم تستدعي:
+
+```
+successful([
+  "extract", ".", "--code-only",
+  "--no-cluster", "--out", temp
+]);
+```
+
+وتلتقط حالة المصدر قبل العملية وبعدها.
+
+ورغم إمكانية تحديد عدد محدود من الملفات المتأثرة، يتم الاستخراج من جذر المشروع `.`.
+
+يوجد مبرر معلن لذلك داخل الكود: إنتاج دليل حديث مستقل عن الفهرس التشخيصي السابق. لكن هذا الأسلوب قد يسبب إعادة عمل واسعة، ويحتاج إلى تقييم مقابل إمكانات Graphify الأصلية ونطاق الاعتماديات المطلوب.
+
+**المطلوب:** إزالة أي إعادة استخراج شاملة غير لازمة، مع الحفاظ على إثبات حداثة المصدر وعدم تقديم فهرس قديم باعتباره دليلًا راهنًا.
+
+## **8. تكرار تعريف مسارات لوحة التحكم**
+
+توجد سلطة معلنة لمسارات لوحة التحكم داخل:
+
+`apps/control-panel/src/features/navigation/operator-routes.ts`
+
+لكن وجدت المسار نفسه معرفًا بصورة مستقلة في:
+
+- `src/features/captains/captain-interest-query.ts`
+- `src/features/captains/captains-workspace.tsx`
+- `src/features/navigation/operator-routes.ts`
+
+مثال: `/captains/registrations`.
+
+كما وجدت تعريفات مستقلة لمسارات التنقل داخل `workspace-registry.ts`.
+
+هذا تكرار مثبت في تعريف المسارات، ويمكن أن يؤدي إلى عدم اتساق التنقل والروابط عند تغيير المسار الأصلي.
+
+المطلوب تدقيق كامل منظومة التوجيه والتنقل ومستهلكيها، واستخدام مصدر المسار الموجود بدل إنشاء Registry آخر.
+
+## **9. تكرار عناوين الخدمات بين SDK وتكوين التشغيل**
+
+وجدت عنوان Identity الخاص ببيئة التطوير معرفًا بصورة مستقلة في:
+
+- `services/identity/clients/owner-endpoint.ts`
+- `apps/control-panel/vite.config.ts`
+- `tools/dev/verify-operator-http.mjs`
+
+وتوجد حالات مناظرة لخدمات DSH وWLT.
+
+يجب التمييز هنا بين إعداد التشغيل الفعلي وتوقع الاختبار المستقل. تكرار قيمة الاختبار ليس بالضرورة خطأً إذا كان يثبت العقد من مصدر مستقل صحيح.
+
+لكن تكرار تعريف عنوان تشغيلي فعلي بين عدة ملاك يستوجب إزالة تعدد السلطات.
+
+# **ثانيًا: العيوب التشغيلية**
+
+## **10. حاوية Payment Mock تشغل صورة مختلفة عن الصورة الحالية**
+
+أعدت فحص جميع الحاويات العاملة على Lenovo، وقارنت معرّف الصورة المستخدمة فعليًا بمعرّف الصورة المرتبطة بالوسم الحالي.
+
+| الحاوية      | تطابق الصورة         |
+| ------------ | -------------------- |
+| Identity     | PASS                 |
+| DSH          | PASS                 |
+| WLT          | PASS                 |
+| PostgreSQL   | PASS                 |
+| Mailpit      | PASS                 |
+| Payment Mock | **FAIL — عدم تطابق** |
+
+الصورة العاملة لـPayment Mock:
+
+`sha256:132d236a4d2156a44be8418115388de660c66e412d5f5436ae4093538c28e9c3`
+
+الصورة الحالية:
+
+`sha256:975ab89132a86279c94263f191b79dfc829bfc2a77874d4c1ffd1ff9c933f15f`
+
+عدم التطابق مثبت. أما سبب الاختلاف وما إذا كانت الصورة الجديدة لم تستوفِ القبول بعد، فلا يزال بحاجة إلى إثبات.
+
+يجب تدقيق الأساس الكامل:
+
+```
+tests/infra/payment-mock/
+tests/infra/payment-mock/mappings/
+tests/infra/payment-mock/Dockerfile
+tests/infra/payment-mock/smoke.mjs
+tests/infra/payment-mock/smoke.test.mjs
+tests/infra/payment-mock/simulator.test.mjs
+infra/compose.yaml
+```
+
+لا يجوز استخدام هذه الحاوية لإثبات السلوك المالي للمرشح الجديد دون التحقق من هويتها الفعلية.
+
+## **11. التطوير الحي لا يزال غير مثبت الاستمرارية**
+
+رغم وجود إعدادات Compose Watch، لم أجد عملية Watch مطابقة نشطة على Surface عند الفحص.
+
+الملاحظات الحالية:
+
+- الحاويات الست تعمل.
+- الخدمات الثلاث أصبحت تطابق الصور الموسومة الحالية.
+- بصمات تكوين Identity وDSH وWLT وPostgreSQL تطابق التكوين المطلوب.
+- لم يثبت أن الحفظ التلقائي يشغل إعادة البناء الفعلية حاليًا.
+
+إذًا عولجت مشكلة عدم تطابق صور الخدمات الثلاث التي كانت موجودة سابقًا، لكن دورة التطوير الحي ما زالت تحتاج إلى إثبات عملي.
+
+# **ثالثًا: محركات قواعد البيانات والخلفية**
+
+## **12. تكرار منطق قبول قواعد البيانات بين الملاك**
+
+وجدت منطقًا متشابهًا بصورة كبيرة بين:
+
+```
+services/identity/backend/internal/session/runtime_admission.go
+services/dsh/backend/internal/ownerschema/runtime.go
+```
+
+كلاهما ينفذ استعلامات PostgreSQL للتحقق من هوية مستخدم قاعدة البيانات وصلاحياته وعضويته في الأدوار وقدرته على الاتصال بقواعد بيانات الخدمات الأخرى.
+
+كما توجد داخل DSH منظومات تحقق إضافية:
+
+```
+services/dsh/backend/internal/customeraccess/runtime.go
+services/dsh/backend/internal/employees/runtime.go
+services/dsh/backend/internal/ownerschema/
+services/dsh/backend/internal/ownerbootstrap/
+```
+
+المشكلة المحتملة ليست مجرد تكرار SQL، وإنما تعدد المواضع التي تصف الصلاحيات المطلوبة.
+
+يجب مقارنة تلك القوائم مع المالك الأصلي للصلاحيات:
+
+```
+services/identity/database/access/00_runtime.sql
+services/dsh/database/access/00_runtime.sql
+services/wlt/database/schema/20_permissions.sql
+```
+
+المطلوب إزالة قوائم الصلاحيات المتضاربة أو المكررة غير الضرورية، دون إلغاء التحقق من الصلاحيات الفعلية.
+
+ولا ينبغي إنشاء خدمة مركزية جديدة للتحقق من قواعد البيانات الثلاث؛ فهي يجب أن تبقى مستقلة.
+
+## **13. تكرار فحوص PostgreSQL داخل المعاملات المالية**
+
+يبلغ حجم:
+
+`services/wlt/backend/internal/wallet/runtime_admission.go`
+
+نحو 32.5 كيلوبايت.
+
+وجدت مستهلكين فعليين لفحوص قبول قاعدة البيانات في:
+
+| الملف                               | المسؤولية               |
+| ----------------------------------- | ----------------------- |
+| `agreement_command.go`              | الاتفاقيات              |
+| `beneficiary_settlement.go`         | المستفيدون والتسويات    |
+| `commission_receivables.go`         | مستحقات العمولات        |
+| `manual_withdrawal_compensation.go` | السحب والتعويض          |
+| `postgres_runtime.go`               | القراءة المالية         |
+| `sandbox_runtime.go`                | البيئة المالية المعزولة |
+| `settlement_intake.go`              | استقبال التسويات        |
+
+توجد عمليات تحقق عند فتح المعاملة، وبعد عمليات معينة، وقبل تثبيت الأثر المالي.
+
+هذا تكرار تنفيذي مثبت، لكنه قد يكون مبررًا لمنع تغير الصلاحيات أثناء المعاملة.
+
+يجب قياس تكلفة تلك الاستعلامات، وتحديد الضمانات التي يوفرها PostgreSQL أصلًا، وإزالة الفحوص التي لا تضيف حماية حقيقية.
+
+**لا يجوز حذف فحوص المال أو تقليل الحماية قبل إثبات البديل فعليًا.**
+
+## **14. تضخم حزم Identity وWLT الخلفية**
+
+وجدت التركيز التالي للملفات:
+
+Identity / session
+
+**68 ملفات**
+
+WLT / wallet
+
+**47 ملفات**
+
+DSH / stores
+
+**31 ملفات**
+
+DSH / customercart
+
+**24 ملفات**
+
+DSH / policies
+
+**22 ملفات**
+
+DSH / catalog
+
+**20 ملفات**
+
+DSH / captainstanding
+
+**19 ملفات**
+
+DSH / discovery
+
+**14 ملفات**
+
+هذه الأعداد تشمل ملفات الاختبارات داخل الحزم، ولا تثبت وحدها سوء التقسيم.
+
+لكن يجب تدقيق التماسك الداخلي لكل حزمة، والتمييز بين مسؤوليات الجلسات والمصادقة والتفويض والتخزين والتحقق والنقل والسياسات والعمليات التجارية.
+
+ولا ينبغي الحفاظ على أي تجميع ضخم لمجرد أنه يعمل حاليًا، أو تفتيته إلى عشرات الملفات دون مبرر معماري.
+
+# **رابعًا: الأدوات والاختبارات والحوكمة**
+
+## **15. منظومة PostgreSQL للاختبارات لا تزال ضخمة**
+
+رغم إزالة بعض التكرار في Commit حديث، ما تزال الملفات التالية موجودة:
+
+```
+tests/infra/verify-owner-postgres-ci.sh
+tests/infra/verify-isolated-postgres.ps1
+tests/infra/test-owner-postgres-output.sh
+tools/dev/ci-workflow.test.mjs
+```
+
+ويجب تدقيق مسؤولياتها كاملة، بما فيها إنشاء البيئات والبيانات والأدوار والحاويات، واكتشاف الاختبارات وتشغيلها والتحقق من مخرجاتها وتنظيف الموارد.
+
+إزالة 153 سطرًا في آخر معالجة لا تثبت استئصال كامل فئة الخلل.
+
+## **16. نجاح CI لا يعني نجاح جميع الفحوص**
+
+راجعت نتائج [CI للمرشح الفعلي](https://github.com/bthwani2-boop/samrim/actions/runs/48447363911?utm_source=chatgpt.com).
+
+| المهمة                         | النتيجة |
+| ------------------------------ | ------- |
+| Validation                     | PASS    |
+| Development diagnostics        | PASS    |
+| Go Quality & Tests             | SKIPPED |
+| TypeScript Tests               | SKIPPED |
+| TypeScript Quality & Contracts | SKIPPED |
+| Security                       | SKIPPED |
+| Go Race                        | SKIPPED |
+| SonarQube                      | SKIPPED |
+| Full CI                        | SKIPPED |
+
+هذا التقسيم قد يكون مقصودًا ومشروعًا لفرع التطوير، لكن لا يجوز تحويل نجاح الـWorkflow إلى ادعاء بأن جميع الاختبارات والفحوص الأمنية والتكاملية قد اجتازت.
+
+المطلوب تدقيق:
+
+```
+.github/workflows/ci.yml
+.github/workflows/security.yml
+.github/workflows/codeql.yml
+tools/dev/verify-ci-candidate.sh
+tools/dev/ci-workflow.test.mjs
+```
+
+خصوصًا تداخل شروط التنفيذ، والتحقق من المرشح، والفحوص المكررة، والتنسيق بين الوظائف، وتطابق أسماء النتائج مع نطاق الإثبات الفعلي.
+
+## **17. تضخم منظومة الحوكمة والتعليمات**
+
+يجب إخضاع جميع ملفات الحوكمة الستة عشر للتدقيق:
+
+| الملف                                    | المسؤولية التي يجب حصرها عند المالك |
+| ---------------------------------------- | ----------------------------------- |
+| `governance/README.md`                   | السلطات والملكيات                   |
+| `governance/engineering.md`              | القانون الهندسي                     |
+| `governance/instruction-architecture.md` | معمارية التعليمات                   |
+| `governance/architecture.md`             | المعمارية                           |
+| `governance/safety.md`                   | الحماية                             |
+| `governance/platform.md`                 | المنصة                              |
+| `governance/product.md`                  | المنتج                              |
+| `governance/identity.md`                 | الهوية                              |
+| `governance/finance.md`                  | المال                               |
+| `governance/commerce.md`                 | التجارة                             |
+| `governance/catalog.md`                  | الكتالوج                            |
+| `governance/stores.md`                   | المتاجر                             |
+| `governance/fulfillment.md`              | التنفيذ والتوصيل                    |
+| `governance/hr.md`                       | الموظفون                            |
+| `governance/experience.md`               | تجربة المستخدم                      |
+| `governance/journeys.md`                 | الرحلات                             |
+
+ويشمل التدقيق تداخلها مع:
+
+`AGENTS.md`، `README.md`، `REPOSITORY-STRUCTURE.md`، `infra/README.md`، `specs/`، `.specify/`، `.agents/`، ومستودع المتابعة.
+
+المطلوب حذف كل قانون مكرر، وكل تعليمات متقاعدة، وكل بوابة إدارية غير ضرورية، وكل وصف تشغيلي يناقض الواقع.
+
+# **خامسًا: الحصر المجمع للأساسات التي يجب تدقيقها ومعالجتها**
+
+هذه القائمة تشمل النتائج الجديدة والسابقة، حتى لا ينحصر العمل في آخر عيب مكتشف.
+
+| #  | الأساس                       | الإجراء المستهدف                      |
+| -- | ---------------------------- | ------------------------------------- |
+| 1  | ترقيعات Picomatch            | حذف المتقاعد بعد إثبات سلامة الانتقال |
+| 2  | اختبارات فرض الترقيعات       | حذف الاختبارات المتقاعدة              |
+| 3  | ترقيع ZIP                    | تقييم الاستغناء                       |
+| 4  | Runtime Admission            | إعادة تأسيس الضروري                   |
+| 5  | Request Admission            | إزالة التحقق الموازي المثبت           |
+| 6  | Application Admission        | توحيد إدارة الوصول                    |
+| 7  | Identity SDK                 | تدقيق الجلسات والنقل                  |
+| 8  | DSH SDK                      | تدقيق محركات الطلبات                  |
+| 9  | WLT SDK                      | تدقيق العقود والطلبات المالية         |
+| 10 | جميع Transport               | حذف الوسطاء غير الضروريين             |
+| 11 | جميع Controller              | إزالة محركات الأعمال الموازية         |
+| 12 | جميع Gate                    | إزالة بوابات الوصول الاصطناعية        |
+| 13 | جميع Provider                | توحيد إدارة الحالة                    |
+| 14 | Recovery Lock                | تدقيق التزامن والأقفال                |
+| 15 | Mutation Recovery            | تدقيق سجلات العمليات المحلية          |
+| 16 | Command Journal              | إزالة مصادر الحالة الموازية           |
+| 17 | Device Readiness             | الاعتماد على المنصة الأصلية           |
+| 18 | HTTP JSON                    | إزالة إعادة التنفيذ غير اللازمة       |
+| 19 | Expo Experience              | تدقيق مسؤوليات الحزمة المشتركة        |
+| 20 | Design System                | تدقيق مصادر التصميم والتكرار          |
+| 21 | Operator Router              | توحيد المسارات                        |
+| 22 | Workspace Registry           | إزالة تعريفات المسارات المتكررة       |
+| 23 | Operator Vite Plugin         | تدقيق محرك التحقق المضيف              |
+| 24 | Owner Configuration          | توحيد مصادر إعدادات التشغيل           |
+| 25 | TypeScript Resolver          | الانتقال والحذف إن أمكن               |
+| 26 | Source Snapshot              | فصل إثبات المرشح عن التطوير المحلي    |
+| 27 | Source Test Discovery        | الاعتماد على الاكتشاف الأصلي          |
+| 28 | Coverage Runner              | إزالة محركات التشغيل والتغطية المكررة |
+| 29 | Go Checker                   | تقليص التغليف غير الضروري             |
+| 30 | CI Candidate                 | إزالة قبول المرشحين المكرر            |
+| 31 | Workspace Checker            | استخدام إمكانات pnpm وNx              |
+| 32 | Graphify Adapter             | إزالة إعادة العمل غير الضرورية        |
+| 33 | OpenAPI Generator            | تدقيق المحرك والمخرجات المولدة        |
+| 34 | Secret Checker               | فصل المسؤوليات غير المتجانسة          |
+| 35 | Web HTTP Checker             | تدقيق التحقق المخصص                   |
+| 36 | Web Document Checker         | تقييم البدائل الأصلية                 |
+| 37 | Expo SPA Checker             | تدقيق الضرورة                         |
+| 38 | App Identity Checker         | إعادة المسؤوليات إلى أصحابها          |
+| 39 | Application Boundary Checker | إزالة التكرار مع الفحوص الأصلية       |
+| 40 | RTL Checker                  | إثبات السلوك الحقيقي                  |
+| 41 | PostgreSQL CI Runner         | حذف التنسيق المكرر                    |
+| 42 | PostgreSQL Local Runner      | توحيد المسؤوليات المشتركة             |
+| 43 | PostgreSQL Output Tests      | حذف اختبارات المحركات المتقاعدة       |
+| 44 | Payment Mock                 | معالجة اختلاف الصورة                  |
+| 45 | Compose Watch                | إثبات التطوير الحي                    |
+| 46 | Docker Build                 | تدقيق البناء والسياقات                |
+| 47 | Docker Cache                 | تنظيف المتقاعد المثبت                 |
+| 48 | Docker Images                | مصالحة الصور والمستهلكين              |
+| 49 | Database Bootstrap           | إزالة محركات التهيئة الموازية         |
+| 50 | Database Seed                | تدقيق البيانات والملكية               |
+| 51 | Database ACL                 | إزالة تعريفات الصلاحيات المتعارضة     |
+| 52 | SQL Schema                   | تدقيق القيود والفهارس والمعاملات      |
+| 53 | Identity Backend             | تدقيق تماسك الحزم                     |
+| 54 | DSH Backend                  | تدقيق حدود المسؤوليات                 |
+| 55 | WLT Backend                  | تدقيق المال والمعاملات                |
+| 56 | Git Hooks                    | تدقيق تكرار الفحوص                    |
+| 57 | CI Workflows                 | تبسيط التنسيق والتحقق                 |
+| 58 | Security Workflows           | تدقيق التغطية الأمنية                 |
+| 59 | Sonar Configuration          | تدقيق نطاق التغطية                    |
+| 60 | Knip Configuration           | تدقيق الاستثناءات                     |
+| 61 | Biome Configuration          | تدقيق التشخيصات وسياسة الإنفاذ        |
+| 62 | Nx Configuration             | تدقيق الاعتماديات ونطاق الاختبارات    |
+| 63 | pnpm Overrides               | مراجعة ضرورة كل Override              |
+| 64 | pnpm Workspace               | إزالة الإعدادات المتقادمة             |
+| 65 | Package Dependencies         | حذف الاعتماديات غير اللازمة           |
+| 66 | Metro Configuration          | تدقيق المسارات والمراقبة              |
+| 67 | Expo Configuration           | تدقيق التكرار والتكوين                |
+| 68 | EAS Configuration            | تدقيق ملفات البناء والتوقيع           |
+| 69 | Spec Kit                     | إزالة السياقات والمتطلبات المتقاعدة   |
+| 70 | جميع المواصفات               | حذف التكرار والمراجع المعيبة          |
+| 71 | جميع ملفات الحوكمة           | إزالة تعدد السلطات                    |
+| 72 | AGENTS.md                    | حذف التعليمات المكررة                 |
+| 73 | وثائق التشغيل                | مصالحة الواقع مع التعليمات            |
+| 74 | وثائق المعمارية              | إزالة البقايا القديمة                 |
+| 75 | شجرة المستودع                | تصحيح المواضع والمسميات               |
+| 76 | الملفات المحلية المتقادمة    | تنظيف آمن                             |
+| 77 | المخرجات المولدة             | إزالة المتقاعد وإعادة توليد الضروري   |
+| 78 | الملفات المتطابقة            | حذف غير الضروري فقط                   |
+| 79 | جميع الاختبارات              | تدقيق صحة الاختبار نفسه               |
+| 80 | جميع الرحلات الوظيفية        | إثبات السلوك الفعلي                   |
+| 81 | جميع حدود الصلاحيات والعزل   | إثبات السماح والرفض                   |
+| 82 | جميع مسارات التزامن والتعافي | إثبات منع تضارب الآثار وتكرارها       |
+
+**هذه 82 منطقة تدقيق ومعالجة، وليست 82 عيبًا مثبتًا أو 82 مكونًا يجب حذفها تلقائيًا.** وقد تتداخل بعض المناطق لأنها تمثل جوانب مختلفة للأساس نفسه.
+
+# **سادسًا: ما لم يكتمل بعد**
+
+حتى لا أدعي تدقيقًا شاملًا غير منفذ:
+
+- لم تكتمل المراجعة الدلالية الداخلية لكل ملف من الملفات الـ1,431.
+- لم تكتمل مراجعة جميع المعاملات والقيود والفهارس المالية والتجارية داخل PostgreSQL.
+- لم تنفذ جميع الاختبارات التكاملية ورحلات Web وAndroid.
+- لم تقس تكلفة كل محرك مخصص أو كل طبقة وسيطة.
+- لم تثبت سلامة جميع الاعتماديات أو عدم ضرورة جميع الترقيعات.
+- لم ينفذ حذف أو تعديل أو Commit جديد في هذه الجولة.
+
+**أخطر ما ظهر هو وجود منظومات متعددة تجعل التطوير والاختبار والاتصال والتحقق وإدارة الحالة أكثر تعقيدًا من مسؤولياتها الأصلية، إلى جانب وجود وثائق قديمة ومراجع مكسورة وصورة تشغيل غير متطابقة.**
+
+المطلوب استئصال العيوب المثبتة من أسسها الكاملة، لا تنفيذ عشرات الإصلاحات الفردية أو إنشاء محرك تدقيق وطبقة حوكمة إضافية لإدارة هذه المشكلات.

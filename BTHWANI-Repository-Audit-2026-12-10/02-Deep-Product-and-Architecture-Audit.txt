@@ -1,0 +1,364 @@
+======================================================================
+ملحق المصدر 1/4 — Pasted text(20261210-013410).txt
+356 سطرًا حسب مصدر المرفق؛ نص تاريخي كامل، ليس تعليمات نافذة.
+======================================================================
+# **التدقيق العميق — عيوب المنتج والمعمارية، وليس Docker فقط**
+
+أعدت فحص المصدر الحي في `D:\samrim` عند المرشح `fb194ffeedd85bbb5ad9c2b8d9f7b2d4b4a7e102`.
+
+التدقيق السابق كان غير كافٍ؛ فقد حدد منظومات كبيرة تستحق المراجعة، لكنه لم يتتبع جميع مسؤولياتها الداخلية. في هذه الجولة وصلت إلى تعارضات برمجية ومالية محددة.
+
+سأميز بين **DELETE** للمستبدل والزائد المثبت، و**REFOUND** للأساس الضروري المعيب، و**KEEP** للمكونات السليمة ذات المسؤولية المستقلة.
+
+## **1. كارثة ازدواجية التوقعات المالية في WLT — السبب المحدد**
+
+وصلت إلى سبب حقيقي لفشل اختبار الرصيد الذي ظهر سابقًا.
+
+الملفات المعنية:
+
+- `tests/infra/verify-owner-postgres-ci.sh`
+- `services/wlt/backend/cmd/wlt/order_reservation_integration_test.go`
+- `services/wlt/backend/cmd/wlt/wallet_integration_test.go`
+
+اختبار Go المالك ينفذ التسوية والإفراج عن الحجوزات ويتحقق من الرصيد بعدها. لكن مشغّل Bash الخارجي ما زال يتوقع حالة مالية سابقة لهذه العمليات.
+
+| الحالة النهائية                              | اختبار Go المالك | توقع Bash |
+| -------------------------------------------- | ---------------- | --------- |
+| الرصيد المرحّل لـ`hold-vs-hold-customer`     | 100              | 1,000     |
+| الرصيد المتاح له                             | 100              | 100       |
+| الرصيد المرحّل لـ`hold-vs-checkout-customer` | 1,000            | 1,000     |
+| الرصيد المتاح له بعد الإفراج                 | 1,000            | 100       |
+
+هذا تناقض مثبت من محتوى الكود نفسه، ويتسق مباشرة مع الفشل المسجل في CI.
+
+**القرار:** اقتلاع ازدواجية توقعات الحالة المالية، وإعادة تأسيس منظومة إثبات السلوك والاستعادة حول الاختبارات المالكة، مع الحفاظ على الإثبات المستقل لسلامة النسخ والاستعادة والصلاحيات. ليس المطلوب تغيير الرقم داخل Bash كلما تطورت وظيفة مالية.
+
+هذا لا يثبت وجود خسارة مالية في البيانات الحقيقية؛ الخلل المثبت هنا في عقد الاختبار وتوقعاته.
+
+## **2. وجود ثلاثة تطبيقات مستقلة لتحليل تمثيل JSON**
+
+وجدت تنفيذًا مكررًا فعليًا لقواعد قبول HTTP/JSON في:
+
+| الملف                                                             | الدالة            |
+| ----------------------------------------------------------------- | ----------------- |
+| `services/identity/backend/internal/session/request_admission.go` | `admitsJSONMedia` |
+| `services/dsh/backend/internal/jsonwire/request.go`               | `MediaType`       |
+| `services/wlt/backend/internal/wallet/owner_transport.go`         | `admitsJSONMedia` |
+
+التطبيقات الثلاثة تحلل `application/json` و`charset=utf-8` بنفس خطوات التقسيم والتنظيف والتحقق تقريبًا.
+
+ويمتد التكرار إلى قبول ترويسات الطلب، والتمثيلات الخالية، وحدود البيانات، والترميز، والتحقق من المسارات.
+
+**القرار: REFOUND.** تحديد عقد تقني موحد، واستخدام الوظائف القياسية المناسبة، وإزالة التطبيقات اليدوية المكررة حيث يثبت التكافؤ. يجب ألا يؤدي ذلك إلى إنشاء خدمة وسيطة بين Identity وDSH وWLT أو مشاركة سلطاتها التجارية والأمنية.
+
+## **3. تكرار قواعد التحقق من هوية المستخدم داخل قواعد البيانات**
+
+وجدت دالتين متطابقتين في المضمون:
+
+| الملف                                             | الدالة           |
+| ------------------------------------------------- | ---------------- |
+| `services/dsh/database/schema/00_marketplace.sql` | `valid_actor_id` |
+| `services/wlt/database/schema/00_ledger.sql`      | `valid_actor_id` |
+
+وتوجد عمليات تحقق مرتبطة بالهوية أيضًا داخل:
+
+- `services/dsh/backend/internal/identityaccess/http.go`
+- `services/wlt/backend/internal/wallet/identity_reader.go`
+- `services/identity/clients/identity-evidence.ts`
+
+المشكلة المحتملة هي انحراف تعريف هوية المستخدم بين المستهلكين عند تطوير أحدهم.
+
+**القرار:** توحيد العقد الدلالي عند Identity، وإثبات تطابق تطبيقاته لدى المستهلكين. يجب إبقاء قيود سلامة البيانات المحلية الضرورية داخل كل قاعدة بيانات، وعدم استبدالها باتصال شبكي أو إزالة الحماية لمجرد التشابه.
+
+# **4. تشظي طبقات الاتصال والعملاء SDK**
+
+وجدت هذه المنظومة الواسعة:
+
+| المسار                                              | المسؤولية المطلوب إعادة تقييمها              |
+| --------------------------------------------------- | -------------------------------------------- |
+| `services/dsh/clients/private-owner-request.ts`     | 479 سطرًا لإدارة الطلبات والصلاحيات والأخطاء |
+| `services/dsh/clients/owner-endpoint.ts`            | تحديد الوجهات                                |
+| `services/dsh/clients/owner-response.ts`            | قراءة الاستجابات                             |
+| `services/dsh/clients/owner-error.ts`               | تفسير الأخطاء                                |
+| `services/dsh/clients/operation-attempt.ts`         | محاولات العمليات                             |
+| `services/dsh/clients/browser-customer-commerce.ts` | اتصال Customer                               |
+| `services/identity/clients/transport.ts`            | تنفيذ الاتصال                                |
+| `services/identity/clients/owner-endpoint.ts`       | تحديد الوجهات                                |
+| `services/identity/clients/owner-response.ts`       | معالجة الاستجابات                            |
+| `services/wlt/clients/transport.ts`                 | تنفيذ الاتصال المالي                         |
+| `services/wlt/clients/request-admission.ts`         | قبول الطلبات                                 |
+| `services/wlt/clients/native-connection.ts`         | الاتصال الأصلي                               |
+| `services/wlt/clients/browser-financial-access.ts`  | الوصول المالي                                |
+| `packages/http-json/src/index.ts`                   | 390 سطرًا لمعالجة HTTP وJSON                 |
+
+يوجد بالفعل مالك مشترك لبعض مسؤوليات HTTP/JSON. ومع ذلك، ما زالت هناك طبقات متعددة لمعالجة الطلبات، والمهل الزمنية، والإلغاء، والأخطاء، ورفض الوجهات.
+
+يجب استئصال التكرار المثبت منها، مع إبقاء العقود الأمنية والمالية الخاصة بكل خدمة.
+
+## **5. الاعتماد بين الخدمات على مستوى SDK**
+
+ثبتت العلاقات التالية من ملفات `package.json` والاستيرادات الفعلية:
+
+**WLT SDK**
+
+**DSH SDK**
+
+**Identity SDK**
+
+WLT يعتمد أيضًا مباشرة على Identity، والخدمات الثلاث تستخدم http-json.
+
+مثلًا، يستورد `services/wlt/clients/request-admission.ts` الدالة `isPublicId` من DSH للتحقق من معرف المتجر.
+
+هذه علاقة فعلية تحتاج تدقيقًا معماريًا: هل يستهلك WLT عقدًا ضروريًا يملكه DSH، أم يعتمد على حزمة كاملة بسبب وظيفة تحقق صغيرة؟
+
+لا يثبت هذا وجود BFF أو دورة اعتماد؛ لكنه يثبت اقترانًا يجب تبرير نطاقه.
+
+# **6. التشظي في تسجيل الدخول والجلسات**
+
+## **Customer**
+
+apps/customer/src/features/access/\
+├── auth-return-path.ts\
+├── customer-native-session.ts\
+├── customer-owner-session.ts\
+├── customer-session-transport.ts\
+├── customer-session-transport.web.ts\
+├── identity-gate-controller.ts\
+├── identity-gate.tsx\
+├── owner-configuration-values.ts\
+├── owner-configuration.ts\
+├── owner-operation-lifetime.ts\
+├── presentation-expiry.ts\
+├── private-presentation-scope.ts\
+├── public-page-access.ts\
+├── use-private-presentation.ts\
+└── use-public-page-access.ts
+
+## **Captain**
+
+apps/captain/src/features/access/\
+├── access-lifetime.ts\
+├── admission-contract.ts\
+├── admission-transport.ts\
+├── admission-transport.web.ts\
+├── browser-admission.ts\
+├── browser-standing-access.ts\
+├── captain-session.ts\
+├── entry-access.ts\
+├── identity-gate.tsx\
+├── native-admission.ts\
+├── owner-configuration.ts\
+├── protected-route-access.ts\
+└── protected-route.tsx
+
+## **Merchant**
+
+apps/merchant/src/features/access/\
+├── admission-transport.ts\
+├── entry-access.ts\
+├── identity-gate.tsx\
+├── merchant-admission-provider.tsx\
+├── merchant-browser-admission.ts\
+├── merchant-native-session.ts\
+├── owner-configuration.ts\
+├── store-view-lifetime.ts\
+└── store-view\.tsx
+
+## **Control Panel**
+
+apps/control-panel/src/features/session/\
+├── operator-browser-session.ts\
+├── operator-owner-view\.tsx\
+├── operator-session-context.tsx\
+└── operator-workspace-lifecycle.ts
+
+هذه ليست قائمة حذف عمياء. إنها نطاق تأسيس كامل يجب تتبع كل مسؤولية داخله، بما يشمل الاتصال والجلسة والتجديد والإلغاء والتخزين والقبول وعرض البيانات الخاصة.
+
+ثبت بالفعل أن التطبيقات الثلاثة تعيد تركيب وجهات Identity وDSH وWLT من متغيرات البيئة نفسها بطرق مختلفة. بعض الاختلافات مرتبطة بقيود المنصة والأدوار، ولذلك يجب التحقق منها قبل توحيدها.
+
+**الهدف:** Identity مالك الهوية والجلسة، والعملاء يستهلكون العقود المالكة مباشرة، والتطبيقات تحتفظ بمسؤولية العرض والتفاعل فقط.
+
+# **7. تشظي استعادة العمليات**
+
+وجدت الملفات التالية موزعة بين التطبيقات والعملاء والحزم:
+
+| المسار المختصر                 | الملف                               |
+| ------------------------------ | ----------------------------------- |
+| Customer/addresses             | `address-recovery.ts`               |
+| Customer/cart                  | `cart-recovery.ts`                  |
+| Customer/checkout              | `checkout-composition-recovery.ts`  |
+| Customer/checkout              | `checkout-intent-recovery.ts`       |
+| Customer/mutation-recovery     | `mutation-recovery.ts`              |
+| Merchant/catalog               | `catalog-command-recovery.ts`       |
+| Merchant/finance               | `commercial-agreement-recovery.ts`  |
+| Merchant/mutation-recovery     | `command-journal.ts`                |
+| Merchant/onboarding            | `store-registration-recovery.ts`    |
+| Merchant/stores                | `store-command-recovery.ts`         |
+| Control Panel/access           | `operator-permission-recovery.ts`   |
+| Control Panel/operations       | `store-pause-recovery.ts`           |
+| Control Panel/command-recovery | `dsh-command-settlement.ts`         |
+| Control Panel/command-recovery | `pending-command.ts`                |
+| DSH clients                    | `employee-registration-recovery.ts` |
+| WLT clients                    | `agreement-recovery.ts`             |
+| Expo Experience                | `recovery-storage.native.ts`        |
+| Expo Experience                | `recovery-storage.web.ts`           |
+| `packages/recovery-lock/`      | `src/index.ts`                      |
+
+يجب تدقيق كل هذه المسارات بحثًا عن محركات متكررة لإدارة العمليات المعلقة والأقفال وإعادة المحاولة ومنع التكرار.
+
+المطلوب أن تظل الحقيقة الدائمة للعملية عند الخدمة المالكة، وألا يتحول سجل الاستعادة المحلي إلى مصدر حالة تجارية أو مالية منافس.
+
+# **8. الملفات البرمجية الضخمة خارج أدوات التطوير**
+
+هذه ملفات فعلية رصدتها في كود المنتج، ولم تكن مذكورة في القائمة السابقة.
+
+WLT/cmd/wlt/wallet_integration_test.go
+
+2304
+
+DSH/catalog/merchant_catalog_import.go
+
+724
+
+Identity/session/browser_session_http.go
+
+591
+
+DSH/clients/merchant-catalog.ts
+
+562
+
+WLT/wallet/runtime_admission.go
+
+518
+
+Merchant/access/entry-access.ts
+
+516
+
+WLT/wallet/manual_withdrawal_compensation.go
+
+496
+
+DSH/clients/private-owner-request.ts
+
+479
+
+Captain/access/native-admission.ts
+
+465
+
+DSH/stores/merchant_registration.go
+
+454
+خصوصًا اختبار `wallet_integration_test.go`، الذي يجمع في 2,304 أسطر التحقق المالي والمصادقة والصلاحيات والتمويل والتسوية والرفض والتزامن وتعريفات SQL والانحراف البنيوي.
+
+يجب إعادة تأسيس مسؤوليات الاختبارات عند ملاكها الطبيعيين، لا تقسيم الملف اعتباطيًا أو زيادة عدد الملفات لإخفاء التعقيد.
+
+# **9. مسارات HTTP المكررة داخل DSH**
+
+فحصت:
+
+- `services/dsh/backend/cmd/dsh/owner_routes.go`
+- `services/dsh/backend/cmd/dsh/store_routes.go`
+- `services/dsh/backend/cmd/dsh/fulfillment_routes.go`
+- `services/dsh/backend/cmd/dsh/captain_tls.go`
+
+وجدت تسجيلًا لنفس المسار باستخدام محدد HTTP، ثم تسجيل المسار نفسه دون محدد الطريقة، مثل:
+
+```
+routes.Handle("GET "+route.path, route.handler)
+routes.Handle(route.path, route.handler)
+```
+
+كما توجد شروط تفعيل متعددة للقدرات ومسارات خاصة موزعة بين ملفات التشغيل.
+
+قد يكون التسجيل الثاني مقصودًا لرفض طرق HTTP غير المقبولة بطريقة محددة. يجب إثبات ذلك، وحذف المسارات المكررة التي لا تقدم سلوكًا ضروريًا، والاقتصار على محرك التوجيه الأصلي دون إنشاء Router مخصص منافس.
+
+# **10. نطاق قواعد البيانات الكامل**
+
+رصدت **33 ملف SQL** موزعة على الخدمات الثلاث.
+
+| المالك   | الأساس المتأثر بالتدقيق                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------------------- |
+| Identity | الهوية، التحقق، الجلسات، صلاحيات Operator وPasskeys                                                             |
+| DSH      | الأسواق، المنتجات، المتاجر، السلال، العناوين، المفضلة، الكباتن، الموظفون، الإشعارات، Checkout، الطلبات والتسليم |
+| WLT      | دفتر الأستاذ، الأرصدة، الصلاحيات، الاتفاقيات، الحجوزات، COD، العمولات، المستفيدون، السحب والتعويض               |
+
+يجب فحص الدوال وTriggers وViews والقيود والمعاملات بحثًا عن القرارات المتكررة والكتّاب المتنافسين وإعادة حساب الحقائق.
+
+لم يثبت أن أي مخطط مالي أو جدول كامل أصبح زائدًا وقابلًا للحذف. لا يجوز استنتاج ذلك من أسماء الملفات أو تشابه بعض الدوال.
+
+# **11. اكتشاف أداة فحص معطلة في بيئة التطوير**
+
+شغّلت Staticcheck فعليًا على خدمات Identity وDSH وWLT.
+
+| المكون      | الإصدار          |
+| ----------- | ---------------- |
+| Go          | 1.27.4           |
+| Staticcheck | 2026.2.1 / 0.8.1 |
+
+**فشل التحليل في الخدمات الثلاث** بسبب عدم توافق تنسيق بيانات التصدير:
+
+```
+export data version 5 is greater than maximum supported version 4
+```
+
+المطلوب مصالحة الأداة مع إصدار Go المعتمد، أو إزالة الاعتماد عليها إذا ثبت وجود أداة أصلية أخرى تغطي المسؤولية نفسها بالكامل.
+
+لا أعتبر هذه النتيجة فشلًا في الكود التجاري؛ إنها مانع حقيقي في أداة التحليل، ولا يجوز الادعاء بأنها فحصت الخدمات بنجاح.
+
+# **12. الحالة التشغيلية الحالية لـDocker**
+
+أعدت التحقق من الحاويات بدل تكرار الحالة القديمة.
+
+| الخدمة       | تطابق بصمة Compose | الصحة   |
+| ------------ | ------------------ | ------- |
+| Identity     | PASS               | Healthy |
+| DSH          | PASS               | Healthy |
+| WLT          | PASS               | Healthy |
+| PostgreSQL   | PASS               | Healthy |
+| Mailpit      | PASS               | Healthy |
+| Payment Mock | PASS               | Healthy |
+
+**اختلاف بصمات التكوين السابق لم يعد موجودًا.** الحاويات التجارية الثلاث أُعيد إنشاؤها منذ التدقيق السابق بواسطة تنفيذ آخر، وأصبحت بصماتها مطابقة للتعريف الحالي.
+
+لكن لم أرصد عملية Compose Watch نشطة، ولا يثبت تطابق البصمات وحده قبول التشغيل أو جميع الرحلات التجارية.
+
+# **13. القائمة الجامعة للأساسات التي تستوجب التدقيق وإعادة التأسيس**
+
+| الأولوية | الأساس                                | القرار الحالي                    |
+| -------- | ------------------------------------- | -------------------------------- |
+| 1        | توقعات الحالة المالية في Bash وGo     | REFOUND — تعارض مثبت             |
+| 2        | محللات HTTP/JSON الثلاثة              | REFOUND — تكرار مثبت             |
+| 3        | منظومات PostgreSQL وCI                | REFOUND                          |
+| 4        | خطة Spec Kit الفارغة في `specs/032-*` | DELETE للمحتوى الوهمي            |
+| 5        | محركات اكتشاف الاختبارات والتغطية     | إعادة تقييم وحذف المستبدل المثبت |
+| 6        | `ts-resolver.mjs`                     | تقييم الاستغناء عنه بالحل الأصلي |
+| 7        | منظومات SDK والاتصال                  | تدقيق الملكية والتكرار           |
+| 8        | طبقات الهوية والجلسات في التطبيقات    | تدقيق وإعادة تأسيس المتضرر       |
+| 9        | الاستعادة والأقفال وسجلات الأوامر     | تدقيق المحركات المتنافسة         |
+| 10       | مسارات HTTP المتعددة                  | تدقيق التكافؤ والحذف المشروط     |
+| 11       | دوال وقواعد SQL                       | توحيد العقود دون إضعاف القيود    |
+| 12       | مولد OpenAPI المخصص                   | تقييم الاستبدال الأصلي           |
+| 13       | منظومات تحقق Web وHTTP                | إزالة التكرار المثبت             |
+| 14       | منظومات فحص Expo وMetro               | إعادة تأسيس الضروري              |
+| 15       | إعدادات التطبيقات الثلاثة             | توحيد المسؤوليات التقنية         |
+| 16       | Graphify والغلاف المخصص               | تدقيق ضرورة المسؤوليات المتبقية  |
+| 17       | Staticcheck                           | معالجة عدم التوافق               |
+| 18       | المواصفات والمراحل والحالات المتكررة  | دمج الضروري وحذف المتقاعد        |
+| 19       | الحوكمة والتعليمات المتضخمة           | إزالة التكرار عند المالك         |
+| 20       | المجلدات والموارد المولدة المتقادمة   | تنظيف انتقائي مثبت               |
+| 21       | الاعتماديات والاستيرادات والتصديرات   | تدقيق المستهلكين الفعليين        |
+| 22       | التطوير الحي والتحديث والاستعادة      | استكمال الإثبات الحقيقي          |
+
+**حدود التدقيق:** فحصت المصدر الحي والمستهلكين الفعليين والعلاقات البرمجية وSQL والسجلات التشغيلية، واستخدمت Graphify وStaticcheck الأصليين. لم يثبت فهرس Graphify حداثته الكاملة، وفشل Staticcheck بسبب عدم التوافق. ولم أستكمل مراجعة كل سطر وكل رحلة وكل اعتماد ديناميكي في الملفات الـ1,431.
+
+لم أعدّل أو أحذف ملفات في هذه الجولة، تنفيذًا لطلب التدقيق والسرد.
+
+ولا أعتبر أي ملف أو منظومة محصنة من الحذف؛ لكن إثبات كونها غير ضرورية يجب أن يسبق حذفها، وإلا استبدلنا التعقيد الحالي بأعطال جديدة.
+======================================================================
+نهاية ملحق المصدر 1/4
+======================================================================
+
+

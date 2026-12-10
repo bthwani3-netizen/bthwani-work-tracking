@@ -1,0 +1,1001 @@
+# **التدقيق الموسع لمشروع BThwani**
+
+التدقيق السابق كان واسعًا على مستوى الجرد، لكنه لم يكن عميقًا بما يكفي على مستوى المحتوى الداخلي لجميع الأساسات. خصوصًا الخلفية وقواعد البيانات والعقود المالية وتعارض المواصفات مع التنفيذ.
+
+أعدت الوصول إلى المستودع الحي، وهو ما زال عند المرشح:
+
+`fb194ffeedd85bbb5ad9c2b8d9f7b2d4b4a7e102`
+
+وسأميز بين ثلاث حالات: عيب مثبت من المصدر، ومكوّن يحتاج إثبات ضرورته، وفجوة وظيفية لا يجوز علاجها بتجاوز الحماية.
+
+# **أولًا: العيوب الجديدة المكتشفة في الخلفية والمال**
+
+## **1. تعارض مواصفات التسوية المالية مع التنفيذ الفعلي**
+
+**الخطورة: حرجة — تعارض بين المتطلبات والتنفيذ.**
+
+الملفات المتأثرة:
+
+```
+specs/028-wlt-beneficiary-destinations-and-settlement-intake/
+specs/032-wlt-settlement-intake-http-and-sdk/
+
+services/wlt/backend/internal/wallet/settlement_intake.go
+services/wlt/database/schema/70_beneficiary_settlement_baseline.sql
+services/wlt/contracts/openapi/paths/settlement.yaml
+```
+
+المواصفات تنص على تسجيل طلب التسوية بحالة:
+
+- `READY_FOR_PAYOUT`
+- `FINANCE_REVIEW_REQUEST`
+
+لكن الدالة الفعلية:
+
+```
+wlt.record_settlement_intake(...)
+```
+
+ترفض جميع الطلبات التي تصل إلى نهايتها، وترفع الخطأ:
+
+```
+RAISE EXCEPTION
+    'settlement intake requires verified eligible earnings'
+    USING ERRCODE = '55000';
+```
+
+وعقد OpenAPI الحالي يعترف بأن العملية تظل غير مؤكدة حتى يتوفر مصدر استحقاقات مالية مؤهل.
+
+**العيب المثبت:** المواصفات تصف قدرة أوسع مما يسمح به التنفيذ الفعلي. يوجد مسار HTTP وSDK ونماذج نتائج لحالات لا تنتجها الدالة الحالية.
+
+الرفض المالي هنا حماية صحيحة في ظل غياب الاستحقاق المثبت، وليس شيئًا يجب تعطيله.
+
+المطلوب إعادة تأسيس سلسلة الاستحقاق والتسوية كاملة، وإزالة المواصفات والمسارات والسلوكيات المضللة أو غير اللازمة بعد الانتقال الصحيح، دون السماح بتسوية مبالغ لمجرد وجود وجهة دفع معتمدة.
+
+## **2. مسار التعويض المالي غير مكتمل وظيفيًا**
+
+```
+services/wlt/database/schema/80_manual_withdrawal_and_compensation.sql
+services/wlt/backend/internal/wallet/manual_withdrawal_compensation.go
+services/wlt/clients/manual-withdrawal-compensation.ts
+services/wlt/contracts/openapi/paths/withdrawals-and-refunds.yaml
+specs/033-wlt-manual-withdrawal-and-compensation/
+```
+
+الدالة:
+
+```
+wlt.record_order_refund_compensation(...)
+```
+
+تتحقق من المدخلات، لكنها تنتهي دائمًا برفض العملية بسبب عدم إثبات التعديل والأموال المحصلة.
+
+هذا يثبت أن وجود مسار التعويض والعقد والـSDK لا يعني توفر قدرة تعويض مكتملة.
+
+**القرار:** REFOUND للأساس اللازم، مع حماية الرفض الحالي حتى إثبات الاستحقاق والتكامل بين DSH وWLT. وحذف أي مسارات أو واجهات مستبدلة أو ادعاءات إنجاز لا تعكس القدرة الحقيقية.
+
+## **3. تسجيل وجهة استلام الأموال دون إثبات كافٍ لصحتها**
+
+**الخطورة: حرجة — سلامة وجهة التحويل المالي.**
+
+```
+services/wlt/backend/internal/wallet/beneficiary_settlement.go
+services/wlt/database/schema/70_beneficiary_settlement_baseline.sql
+services/wlt/clients/beneficiary-settlement.ts
+governance/finance.md
+```
+
+الحوكمة تشترط التحقق من هوية المستفيد، واسمه الرسمي، والمزود المعتمد، وصلاحية معرف الاستلام لدى المزود.
+
+لكن مسار `recordBeneficiaryDestination` الذي قرأته يقوم أساسًا بما يلي: يتحقق من المدخلات وصلاحية الموظف المالية، ثم يمرر معرف المستفيد والمزود والاسم ومعرف الاستلام وحالة `VERIFIED` إلى قاعدة البيانات.
+
+لم أجد في هذا المسار نفسه إثباتًا مباشرًا يربط وجهة الاستلام بالهوية الحالية للمستفيد أو بدليل التحقق لدى المزود.
+
+صلاحية الموظف لتسجيل نتيجة التحقق لا تثبت أن التحقق نفسه حصل.
+
+**المطلوب:** إعادة تأسيس دورة اعتماد وجهة الاستلام وأدلتها وإصداراتها وإبطالها، وعدم اعتبار النص المدخل أو الحالة `VERIFIED` دليلًا مستقلًا على صحة وجهة الأموال.
+
+## **4. خطر التزامن في تحديد أحدث وجهة مالية**
+
+داخل الملف:
+
+```
+services/wlt/database/schema/70_beneficiary_settlement_baseline.sql
+```
+
+يتم تسجيل التاريخ بواسطة:
+
+```
+recorded_at timestamptz NOT NULL
+    DEFAULT transaction_timestamp()
+```
+
+ويتم اختيار أحدث وجهة بواسطة:
+
+```
+ORDER BY
+    d.beneficiary_actor_id,
+    d.beneficiary_role,
+    d.recorded_at DESC,
+    d.destination_id DESC
+```
+
+مع وجود قفل تسلسلي على عمليات تعديل الوجهة.
+
+لكن `transaction_timestamp()` يمثل وقت بداية المعاملة، وليس بالضرورة ترتيب تنفيذ التغييرات بعد الحصول على القفل.
+
+هذا يخلق احتمال أن يتم اختيار سجل أقدم من حيث التغيير الفعلي بوصفه أحدث وجهة عند تداخل المعاملات، أو أن يحسم معرف العملية النصي ترتيب سجلين متساويين زمنيًا.
+
+**الخلل التصميمي مثبت من المصدر، أما حدوثه الفعلي في البيئة الحية فلم يُختبر بعد.**
+
+المطلوب تأسيس ترتيب حتمي لإصدارات الوجهة المعتمدة لدى WLT، مع اختبار حالات التزامن والإلغاء وإعادة التسجيل ومنع إعادة تفعيل وجهة ملغاة.
+
+## **5. اختلاف قواعد التحقق من النصوص المالية بين TypeScript وGo وSQL**
+
+وجدت ثلاثة تطبيقات مختلفة للتحقق من معرفات الاستلام والأسماء والأسباب المالية:
+
+| الطبقة     | الميكانيكية           |
+| ---------- | --------------------- |
+| TypeScript | `value.trim()`        |
+| Go         | `strings.TrimSpace()` |
+| PostgreSQL | `btrim()`             |
+
+هذه الدوال لا تتعامل مع جميع محارف Unicode والمسافات بالطريقة نفسها.
+
+مثلًا، قد تختلف نتيجة التحقق من نص يبدأ بمحرف `U+FEFF` بين JavaScript وGo، بينما `btrim()` الافتراضي لا يزيل جميع أنواع المسافات التي تتعامل معها الطبقتان الأخريان.
+
+والأهم أن SDK ينفذ تعديلًا فعليًا للقيم:
+
+```
+const receivingIdentifier = input.receivingIdentifier.trim();
+const officialName = input.officialName.trim();
+const reason = input.reason.trim();
+```
+
+بينما يتحقق Go من القيمة التي يتلقاها، وتطبق قاعدة البيانات شروطًا أخرى.
+
+**النتيجة:** عقد تمثيل البيانات ليس متطابقًا عبر الطبقات.
+
+الأساس المتأثر:
+
+```
+services/wlt/clients/beneficiary-settlement.ts
+services/wlt/backend/internal/wallet/commission_receivables.go
+services/wlt/backend/internal/wallet/beneficiary_settlement.go
+services/wlt/database/schema/70_beneficiary_settlement_baseline.sql
+services/wlt/database/schema/80_manual_withdrawal_and_compensation.sql
+```
+
+يجب إعادة تأسيس المعنى المالك لكل حقل، وتطبيقه دون إصلاح صامت للمعرفات المحمية أو اختلاف في القبول والرفض بين الطبقات.
+
+# **ثانيًا: العيوب والتعقيدات داخل Go Backend**
+
+## **6. تكرار ميكانيكية HTTP وJSON بين الخدمات**
+
+```
+services/dsh/backend/internal/jsonwire/
+services/identity/backend/internal/session/request_admission.go
+services/wlt/backend/internal/wallet/request_admission.go
+services/wlt/backend/internal/wallet/owner_transport.go
+```
+
+وجدت تطبيقات متكررة لقبول Content-Type وUTF-8 وContent-Length والطلبات الفارغة وTransfer Encoding وTrailers.
+
+السبب الجذري هو تأسيس الميكانيكية التقنية لكل خدمة بصورة مستقلة، حتى عندما تكون القاعدة التقنية واحدة.
+
+يجب التخلص من التكرار غير المبرر مع الحفاظ على التحقق المستقل لكل خدمة عند حدود الثقة. استقلال الخدمات لا يتطلب إعادة اختراع كل ميكانيكية تقنية، لكنه يتطلب عدم إنشاء اعتماد أمني أو تشغيلي خاطئ بينها.
+
+## **7. تضخم التحقق من بنية قاعدة البيانات داخل WLT**
+
+```
+services/wlt/backend/internal/wallet/runtime_admission.go
+```
+
+الملف يحتوي على 506 أسطر غير فارغة، ويضم استعلامات كبيرة لجرد:
+
+- الجداول والـViews.
+- الدوال وتوقيعاتها.
+- الصلاحيات.
+- بصمات تعريفات SQL.
+- خصائص الملاك.
+- البنية الفعلية لقاعدة البيانات.
+
+وجدت بصمة ثابتة باسم `ownerTableCatalogFingerprint`، وقوائم داخلية للأصول المتوقعة.
+
+ويتم استخدام هذا التحقق في بداية التشغيل وفي فتح المعاملات المالية، وكذلك في بعض عمليات التحقق قبل الالتزام.
+
+هذه الحماية تؤدي غرضًا أمنيًا مهمًا، لكن طريقة تنفيذها معرضة لأن تصبح مصدرًا ثانيًا لتعريف بنية قاعدة البيانات إلى جانب ملفات SQL الأصلية، وأن تزيد كلفة العمليات المالية.
+
+**المطلوب:** تدقيق ضرورة كل فحص، وتوقيت تنفيذه، وتكلفته الفعلية، وإمكانية اشتقاق الأدلة من الأساس الأصلي دون قوائم موازية أو إضعاف الحماية.
+
+لم أقس زمن التنفيذ على PostgreSQL بعد؛ لذلك لا أدعي ثبوت مشكلة أداء فعلية.
+
+## **8. ارتباط منطق التشغيل التجاري بأسماء بيئات الاختبار**
+
+```
+services/dsh/backend/internal/ownerschema/runtime.go
+services/dsh/backend/internal/ownerschema/name.go
+services/dsh/backend/internal/customeraccess/runtime.go
+services/dsh/backend/internal/orders/persistence.go
+services/dsh/backend/internal/employees/runtime.go
+services/dsh/backend/internal/ownerbootstrap/seed.go
+services/dsh/backend/internal/policies/fresh_registration_seed.go
+```
+
+وجدت أسماء بيئات اختبار محددة داخل منطق قبول المعاملات:
+
+```
+bthwani_dsh_dev
+bthwani_dsh_regression_test
+bthwani_dsh_orderability_test
+```
+
+وتستخدم دالة `IsolatedCheckoutPrincipal` هذه الأسماء لتحديد نطاق قبول المعاملة.
+
+كذلك توجد قيود مباشرة على اسم قاعدة بيانات التطوير داخل ملفات SQL المالية والتجارية.
+
+هذه القيود تؤدي حاليًا وظيفة حماية البيئة المعزولة، ولا يجوز حذفها اعتباطيًا. لكن إدخال أسماء المراحل التجريبية في قلب مسارات الأعمال يحتاج إعادة تقييم معماري قبل التوسع إلى تشغيل إنتاجي.
+
+المطلوب الفصل الصحيح بين قبول البيئة وقبول المعاملة التجارية، دون جعل النواة تعتمد على قوائم مراحل الاختبار، ودون تجاوز أي حماية حالية.
+
+## **9. قوائم صلاحيات SQL موازية داخل Go**
+
+```
+services/dsh/backend/internal/customeraccess/runtime.go
+services/dsh/backend/internal/employees/runtime.go
+services/dsh/backend/internal/ownerschema/runtime.go
+services/dsh/database/access/00_runtime.sql
+```
+
+تحتوي `customeraccess/runtime.go` على قائمة يدوية بالجداول والصلاحيات المطلوبة، بما فيها السلة والعناوين والطلبات والمفضلة والمتاجر والتوصيل.
+
+وجود فحص مستقل للصلاحيات مشروع، لكن يجب ألا تتحول القائمة إلى تعريف منافس لسلطة الصلاحيات الفعلية.
+
+المطلوب تدقيق التطابق بين:
+
+| الجانب                   | المصدر             |
+| ------------------------ | ------------------ |
+| الصلاحيات الممنوحة       | SQL المالك         |
+| الصلاحيات اللازمة فعليًا | العمليات التجارية  |
+| التحقق من البيئة         | Runtime admission  |
+| إثبات الرفض والعزل       | الاختبارات الفعلية |
+
+كل تعريف زائد أو قديم أو متعارض يجب استئصاله عند مالكه، مع الإبقاء على التحقق الأمني المستقل اللازم.
+
+## **10. وجود تعريف SQL قديم وتعريف بديل داخل الأساس الجديد نفسه**
+
+وجدت حالة واضحة من بقايا أسلوب التعديلات التراكمية:
+
+```
+services/dsh/database/schema/95_fulfillment_dispatch.sql
+services/dsh/database/schema/96_fulfillment_custody_completion.sql
+```
+
+الملف الأول ينشئ:
+
+```
+CREATE VIEW __SCHEMA__.active_delivery_assignments
+```
+
+والثاني يعيد إنشاء التعريف نفسه باستخدام:
+
+```
+CREATE OR REPLACE VIEW __SCHEMA__.active_delivery_assignments
+```
+
+لإضافة استبعاد عمليات التسليم المنتهية.
+
+أي إن الأساس الجديد يمر أولًا بالتعريف القديم ثم يستبدله بالتعريف الصحيح.
+
+**المطلوب:** إعادة تنظيم أساس Dispatch وFulfillment واعتماد تعريف نهائي واحد للـView، وإزالة التعريف المستبدل بعد مصالحة ترتيب إنشاء الجداول والدوال والمستهلكين والصلاحيات.
+
+لا ينبغي أن تحتوي عملية إنشاء قاعدة بيانات جديدة من الصفر على مراحل تاريخية غير لازمة.
+
+وجدت أيضًا تعديلات `ALTER TABLE` داخل:
+
+```
+services/dsh/database/schema/60_employees.sql
+services/dsh/database/schema/95_fulfillment_dispatch.sql
+```
+
+تحتاج إلى مراجعة إمكانية دمجها في التعريفات الأصلية ضمن الـFresh Baseline، دون المساس بتاريخ قواعد البيانات المحتفظ بها.
+
+# **ثالثًا: الكوارث البنيوية داخل التطبيقات الأربعة**
+
+## **11. تحول التطبيقات إلى طبقات تكامل متضخمة**
+
+| التطبيق  | أكثر الأساسات تعرضًا للتجزئة                       |
+| -------- | -------------------------------------------------- |
+| Customer | Checkout، Access، Stores، Cart، Wallet             |
+| Merchant | Catalog، Stores، Access، Employees، Finance        |
+| Captain  | Access، Wallet، Dispatch                           |
+| Operator | Policies، Operations، Finance، Navigation، Session |
+
+المشكلة المشتركة هي توزيع مسؤوليات الاتصال والجلسات والتحقق والاستعادة والإلغاء ومعالجة الأخطاء بين الميزات والتطبيقات والعملاء المالكين.
+
+المسارات التي يجب إخضاعها لمعالجة معمارية موحدة:
+
+```
+apps/customer/src/features/access/
+apps/customer/src/features/mutation-recovery/
+apps/customer/src/features/checkout/
+apps/customer/src/features/cart/
+apps/customer/src/features/addresses/
+apps/customer/src/features/stores/
+apps/customer/src/features/orders/
+apps/customer/src/features/wallet/
+
+apps/merchant/src/features/access/
+apps/merchant/src/features/mutation-recovery/
+apps/merchant/src/features/catalog/
+apps/merchant/src/features/stores/
+apps/merchant/src/features/finance/
+apps/merchant/src/features/employees/
+
+apps/captain/src/features/access/
+apps/captain/src/features/dispatch/
+apps/captain/src/features/wallet/
+
+apps/control-panel/src/features/access/
+apps/control-panel/src/features/session/
+apps/control-panel/src/features/command-recovery/
+apps/control-panel/src/features/operations/
+apps/control-panel/src/features/policies/
+```
+
+هذه ليست مجلدات يجب حذفها كاملة، وإنما أساسات يجب تحديد مسؤولياتها الصحيحة ثم حذف كل طبقة زائدة داخلها.
+
+## **12. كود إرسال طلبات تسوية Captain لا يستخدمه التطبيق فعليًا**
+
+وجدت في:
+
+```
+apps/captain/src/features/wallet/captain-settlement-native.ts
+apps/captain/src/features/wallet/captain-settlement-transport.ts
+apps/captain/src/features/wallet/captain-settlement-transport.web.ts
+```
+
+عملية باسم:
+
+```
+submitIntake()
+```
+
+لكن البحث عن مستهلكيها كشف استدعاءات داخل الاختبارات، ولم يظهر مستهلك فعلي لها في واجهة المستخدم.
+
+الواجهة:
+
+```
+apps/captain/src/features/wallet/captain-settlement-section.tsx
+```
+
+تصرح بأن تقديم طلب تسوية جديد غير متاح حتى يثبت WLT الأرباح المؤهلة للصرف.
+
+هذا يتطابق مع الرفض الموجود في قاعدة البيانات، لكنه يكشف وجود كود إرسال واختبارات نجاح اصطناعي لقدرة غير مكتملة حاليًا.
+
+**المطلوب:** عدم إبقاء تنفيذ استباقي غير مستخدم دون ضرورة مثبتة. يجب مصالحة طبقات الإرسال والاختبارات والعقود مع القدرة الفعلية، وإعادة تأسيس كامل المسار عند توفر أساس الاستحقاق الصحيح.
+
+## **13. تضخم إدارة الجلسات داخل التطبيقات**
+
+من أهم الملفات التي تستوجب تدقيقًا مشتركًا:
+
+```
+apps/customer/src/features/access/customer-owner-session.ts
+apps/customer/src/features/access/customer-native-session.ts
+apps/customer/src/features/access/owner-operation-lifetime.ts
+apps/customer/src/features/access/private-presentation-scope.ts
+apps/customer/src/features/access/presentation-expiry.ts
+
+apps/merchant/src/features/access/entry-access.ts
+apps/merchant/src/features/access/merchant-native-session.ts
+apps/merchant/src/features/access/merchant-browser-admission.ts
+apps/merchant/src/features/access/store-view-lifetime.ts
+apps/merchant/src/features/access/merchant-admission-provider.tsx
+
+apps/captain/src/features/access/native-admission.ts
+apps/captain/src/features/access/browser-admission.ts
+apps/captain/src/features/access/captain-session.ts
+apps/captain/src/features/access/access-lifetime.ts
+apps/captain/src/features/access/protected-route-access.ts
+```
+
+بعض هذه الملفات يصل إلى مئات الأسطر.
+
+وجدت أن ميكانيكية انتهاء الصلاحية والإلغاء والارتباط بالجلسة موزعة بين التطبيق وIdentity SDK وعملاء الخدمات والحزم المشتركة.
+
+يجب حذف كل تنفيذ يعيد تعريف حقيقة الجلسة، أو يبني مصدرًا مستقلًا للصلاحية، أو يكرر الميكانيكية الموجودة بالفعل، مع الاحتفاظ بدورة حياة العرض الخاصة بكل تطبيق.
+
+## **14. تضخم Controllers وOperations وTransports وRecovery**
+
+أصبحت الميزة الواحدة في بعض المناطق تتوزع بين أنواع كثيرة من الملفات:
+
+Screen / Component
+
+Controller
+
+Operations
+
+Access / Admission
+
+Transport
+
+Recovery
+
+SDK
+
+HTTP / JSON
+
+تصور لنمط التراكم المحتمل، وليس سلسلة استدعاء مثبتة لكل ميزة.
+
+كل طبقة تحتاج إلى مسؤولية مثبتة. لا يجوز إنشاء ملف أو طبقة لمجرد اتباع نمط معماري عام.
+
+**المطلوب استئصال الطبقات الفارغة أو التي لا تضيف سوى إعادة تمرير المدخلات والنتائج، وليس دمج الملفات عشوائيًا في ملفات ضخمة.**
+
+## **15. تعدد مصادر تعريف المسارات داخل Control Panel**
+
+```
+apps/control-panel/app/router.tsx
+apps/control-panel/src/features/navigation/operator-routes.ts
+apps/control-panel/src/features/navigation/workspace-registry.ts
+apps/control-panel/app/(workspace)/
+```
+
+يوجد تعريف مركزي للمسارات في `operator-routes.ts`، لكن `workspace-registry.ts` يعيد كتابة قيم العديد منها نصيًا.
+
+مثل:
+
+```
+/workspace
+/operations
+/captains
+/merchants
+/catalog
+/marketing
+/finance
+/hr
+/access
+/policies
+```
+
+**التكرار مثبت.**
+
+يجب إزالة إعادة تعريف عناوين المسارات من مستهلكيها، واستهلاك التعريف المالك مباشرة.
+
+لا يستلزم ذلك حذف بيانات التنقل، أو تصنيفات القوائم، أو متطلبات العرض والصلاحيات؛ فهي مسؤوليات مختلفة عن تعريف المسار نفسه.
+
+## **16. بقايا المسارات القديمة Partner**
+
+داخل:
+
+```
+apps/control-panel/src/features/navigation/operator-routes.ts
+apps/control-panel/app/router.tsx
+```
+
+لا يزال يوجد:
+
+```
+/finance/partner-store-commissions
+/finance/partner-commission-receivables
+```
+
+بالإضافة إلى محول باسم:
+
+```
+LegacyFinanceRedirect
+```
+
+والمسارات الجديدة:
+
+```
+/finance/merchant-store-commissions
+/finance/merchant-commission-receivables
+```
+
+وجدت اختبارات مخصصة لإبقاء المسارات القديمة صالحة، كما يصرح الكود بأن الهدف حماية الروابط الصادرة سابقًا.
+
+لذلك لا يجوز حذف هذه المسارات قبل التحقق من الالتزامات المرتبطة بها.
+
+لكن بمجرد إثبات عدم الحاجة إلى استمرار التوافق، يجب حذف المحول والمسارات القديمة واختباراتها ومراجعها، لا الاحتفاظ بها للأبد.
+
+# **رابعًا: عقود الخدمات والعملاء SDKs**
+
+## **17. تداخل مسؤوليات SDKs**
+
+الأساس:
+
+```
+services/identity/clients/
+services/dsh/clients/
+services/wlt/clients/
+packages/http-json/
+```
+
+هناك اعتماد فعلي لـWLT SDK على DSH وIdentity، واعتماد لـDSH SDK على Identity.
+
+هذا ليس بالضرورة عيبًا؛ استهلاك عقد مالك آخر قد يكون صحيحًا.
+
+لكن يجب التحقق من أن كل اعتماد يستهلك حقيقة أو نوعًا يملكه الطرف الآخر، ولا يستورد محركًا كاملًا أو منظومة نقل من خدمة أخرى لمجرد الحاجة إلى وظيفة تقنية بسيطة.
+
+## **18. اختلاف تطبيقات التحقق من النصوص والبيانات**
+
+وجدت دوال متشابهة باسم `validText` في:
+
+```
+services/dsh/clients/captain-interest.ts
+services/dsh/clients/employees.ts
+services/dsh/clients/merchant-profile.ts
+services/dsh/clients/store-captain-membership.ts
+services/wlt/clients/beneficiary-settlement.ts
+```
+
+بعضها يرفض أنواعًا إضافية من محارف Unicode، وبعضها يستخدم تحقق UTF-8، وبعضها يستخدم `trimOwnerWhitespace`، وآخر يستخدم `trim()`.
+
+يجب فحص هذه الدوال بحسب الحقول الفعلية، لا بحسب تطابق أسمائها.
+
+قد تكون بعض الفروق لازمة دلاليًا، لكن الفروق غير المبررة أو القواعد المتعارضة داخل الحقل نفسه يجب حذفها وإعادة تأسيسها عند المالك.
+
+## **19. تضخم مولدات العقود وخرائط العمليات**
+
+```
+tools/dev/generate-openapi-operations.mjs
+tools/dev/generate-openapi-operations.test.mjs
+
+services/dsh/clients/generated/dsh-operations.ts
+services/identity/clients/generated/identity-operations.ts
+services/wlt/clients/generated/wlt-operations.ts
+
+services/dsh/backend/internal/identityaccess/browser_grant_roles_generated.go
+services/identity/backend/internal/session/owner_grant_policy_generated.go
+```
+
+العقود الأصلية موزعة على 44 ملفًا داخل مجلدات OpenAPI المالكة.
+
+يجب إثبات أن جميع خرائط العمليات والصلاحيات مشتقة من العقود الأصلية، وأنه لا توجد جداول صلاحيات يدوية منافسة، أو مولد يعيد تنفيذ أدوات معيارية دون ضرورة.
+
+الملفات المولدة ليست عيبًا لمجرد أنها تكرر بيانات العقد. تصبح عيبًا عندما تُعدل أو تُعتمد بوصفها مصادر مستقلة.
+
+# **خامسًا: قواعد البيانات كاملة**
+
+توجد 29 قطعة SQL ضمن مجلدات `database/schema/` للخدمات الثلاث.
+
+| الخدمة   | الأساس                                                                              |
+| -------- | ----------------------------------------------------------------------------------- |
+| Identity | الهوية والتحقق والجلسات والصلاحيات وPasskeys                                        |
+| DSH      | المتاجر والكتالوج والسياسات والسلة والعناوين والموظفون والإشعارات والطلبات والتوصيل |
+| WLT      | Ledger والأرصدة والاتفاقيات والحجوزات والتحصيل والعمولات والتسوية والسحب            |
+
+## **20. التجزئة المحتملة لمحرك الطلب والتوصيل**
+
+```
+services/dsh/backend/internal/customercart/
+services/dsh/backend/internal/orders/
+services/dsh/backend/internal/dispatch/
+services/dsh/backend/internal/fulfillment/
+services/dsh/backend/internal/storecaptain/
+
+services/dsh/database/schema/80_checkout.sql
+services/dsh/database/schema/90_orders.sql
+services/dsh/database/schema/95_fulfillment_dispatch.sql
+services/dsh/database/schema/96_fulfillment_custody_completion.sql
+```
+
+يجب التحقق من عدم وجود أكثر من مصدر لحالة الطلب، أو أكثر من محرك يقرر جاهزيته، أو قواعد متعارضة بين التعيين والتسليم والاستلام والإلغاء والإرجاع.
+
+وجدت تكرار تعريف الـView المشار إليه سابقًا، كما وجدت مسؤوليات انتقالات موزعة بين Go ودوال SQL.
+
+أما وجود محرك طلب موازٍ بالفعل فلم أثبته بعد. لا يجوز استنتاجه من تعدد هذه الوحدات وحده.
+
+## **21. منظومة Ledger والأرصدة والحجوزات**
+
+```
+services/wlt/database/schema/00_ledger.sql
+services/wlt/database/schema/10_projections.sql
+services/wlt/database/schema/40_order_wallet_reservations.sql
+services/wlt/database/schema/50_captain_cod_coverage.sql
+services/wlt/database/schema/60_merchant_commission_receivables.sql
+services/wlt/database/schema/70_beneficiary_settlement_baseline.sql
+services/wlt/database/schema/80_manual_withdrawal_and_compensation.sql
+```
+
+هذا النطاق يجب تدقيقه بالكامل لمنع الأرصدة الظلية والخصم المزدوج والقيود المكررة والحجوزات المتنافسة والاحتساب من مصادر غير معتمدة وتعارض التمويل الشخصي مع استحقاقات الأرباح.
+
+ثبتت بالفعل عيوب في أساس التسوية واعتماد الوجهات، لكنني لم أثبت بعد سلامة أو فساد كامل Ledger أو المحاسبة.
+
+# **سادسًا: محركات الهندسة والتطوير غير الضرورية**
+
+## **22. منظومة تشغيل الاختبارات**
+
+```
+tools/dev/run-coverage.mjs
+tools/dev/source-test-discovery.mjs
+tools/dev/source-snapshot.mjs
+tools/dev/check-go.mjs
+tools/dev/ts-resolver.mjs
+```
+
+مع اختبارات هذه الأدوات نفسها.
+
+يجب حذف كل وظيفة مخصصة يستطيع Node أو Go أو Nx تنفيذها أصلًا بالجودة المطلوبة.
+
+وجدت كذلك قائمة Windows يدوية لتسعة اختبارات، وقواعد لاكتشاف الاختبارات ورفض صيغ معينة، وتصنيفًا مخصصًا لتشغيلها.
+
+هذا يجعل المشروع مسؤولًا عن صيانة جزء من منظومة اكتشاف وتشغيل الاختبارات بدل الاعتماد المباشر على الأدوات الأصلية حيث يكون ذلك ممكنًا.
+
+## **23. تضخم أدوات التحقق من تطبيقات الهاتف**
+
+```
+tools/mobile/verify-app-identity.mjs
+tools/mobile/verify-application-boundaries.mjs
+tools/mobile/verify-rtl.mjs
+tools/mobile/verify-native-config.test.mjs
+tools/mobile/define-bthwani-expo-app.cjs
+tools/mobile/define-bthwani-expo-app.d.cts
+```
+
+تتطلب مراجعة كاملة لمعرفة ما إذا كانت تعيد تنفيذ تحليل Expo وMetro وTypeScript وAST وقواعد المنصة.
+
+لا ينبغي إبقاء إلا فحوص الخصائص التي لا تملك الأدوات الأصلية طريقة كافية لإثباتها.
+
+## **24. منظومة HTTP وHTML المخصصة للتحقق والتشغيل**
+
+```
+tools/dev/web-document.mjs
+tools/dev/web-http.mjs
+tools/dev/web-smoke-environment.mjs
+tools/dev/verify-operator-http.mjs
+
+tools/mobile/expo-spa-document.mjs
+tools/mobile/verify-expo-web-http.mjs
+```
+
+يجب تقييم ضرورتها كأساس متكامل، لا كل ملف بمعزل عن الآخر.
+
+قد تكون بعض وظائف التحقق والعزل ضرورية، لكن لا يجوز أن تتحول هذه الأدوات إلى محرك استضافة واختبار خاص فوق Expo وVite وPlaywright.
+
+## **25. تضخم فحوص الفحوص نفسها**
+
+```
+tools/dev/ci-workflow.test.mjs
+tools/dev/source-test-discovery.test.mjs
+tools/dev/verify-nx-project-graph.test.mjs
+tools/dev/verify-workspace.test.mjs
+tools/dev/git-hooks.test.mjs
+tools/security/verify-secrets.test.mjs
+tools/mobile/verify-application-boundaries.test.mjs
+```
+
+اختبار الفحوص مهم لمنع إضعافها، لكن يجب تدقيق ما إذا كانت تختبر خصائص أمان وهندسة حقيقية أو تفرض أشكالًا ثابتة للكود والإعدادات وقوائم قابلة للتقادم.
+
+الفحص المعيب قد يحمي البنية المعيبة نفسها ويمنع التخلص منها.
+
+## **26. وجود إصدارين من TypeScript**
+
+الجرد أثبت:
+
+| النطاق              | الإصدار                             |
+| ------------------- | ----------------------------------- |
+| المشاريع الاثنا عشر | `7.0.2`                             |
+| جذر المستودع        | `npm:@typescript/typescript6@6.0.2` |
+
+ويوجد فحص داخل `verify-workspace.mjs` يفرض الإصدار السادس بصيغة Alias في الجذر.
+
+هذا الاختلاف مقصود على ما يبدو لتوافق Compiler API مع الأدوات الحالية. لا يوجد دليل على أنه ازدواجية غير لازمة.
+
+لكن يجب إعادة تقييمه عند تدقيق أدوات TypeScript المخصصة، وإزالة الإصدار الإضافي فقط إذا زالت ضرورة مستهلكيه الفعليين.
+
+# **سابعًا: التضخم البنيوي والمواصفات والحوكمة**
+
+## **27. القوالب الفارغة والمواصفات الوهمية**
+
+الملف المثبت سابقًا:
+
+```
+specs/032-wlt-settlement-intake-http-and-sdk/plan.md
+```
+
+مطابق لقالب Spec Kit الخام.
+
+هذا ليس مجرد تشوه شكلي؛ لأنه يجعل وجود الخطة يوحي بوجود تصميم هندسي لم يُكتب داخلها أصلًا.
+
+كذلك توجد 34 مجموعة مواصفات تحتاج إلى مصالحة العقود والمتطلبات والتصميم والتقدم المعلن.
+
+## **28. تجزئة القدرة الواحدة بين مواصفات متعددة**
+
+خصوصًا المجموعات:
+
+```
+specs/020-dsh-captain-dispatch-baseline/
+specs/021-dsh-custody-handoff-delivery-pickup-baseline/
+specs/022-dsh-store-captain-membership-baseline/
+specs/023-dsh-captain-dispatch-http-contract/
+specs/024-dsh-fulfillment-and-membership-http-contracts/
+specs/025-dsh-fulfillment-runtime-and-captain-dispatch-ui/
+```
+
+والمجموعات المالية من 026 إلى 033.
+
+المطلوب حذف المتطلبات المكررة والمستبدلة والمواصفات المتعارضة، مع إبقاء الزيادات المستقلة التي تمتلك مخرجات هندسية مميزة.
+
+## **29. حالات الإنجاز داخل ملفات لا تملك حالة الإنجاز**
+
+مثل:
+
+```
+specs/031-operator-finance-beneficiary-destinations-ui/spec.md
+```
+
+الذي يحتوي على `Status: Complete`.
+
+وقد ظهر الآن أن أساس الوجهات المالية نفسه يحتوي على مناطق تحتاج إثباتًا وإعادة تأسيس.
+
+لذلك يجب ألا يُقرأ `Complete` بوصفه قبولًا هندسيًا أو ماليًا أو تشغيليًا.
+
+## **30. تضخم التعليمات وتوزيعها على مصادر متعددة**
+
+```
+AGENTS.md
+REPOSITORY-STRUCTURE.md
+governance/README.md
+governance/instruction-architecture.md
+governance/engineering.md
+governance/architecture.md
+governance/safety.md
+infra/README.md
+```
+
+إضافة إلى التعليمات العامة وتعليمات المشروع والأمر التنفيذي والقضايا.
+
+يجب حذف كل تكرار يعيد تعريف قرار أو قانون مالك آخر، وكل قيد إجرائي غير لازم، وكل شرط يفرض أداة أو إجراء دون ضرورة.
+
+لكن الأهم من اختصار التعليمات هو إثبات تنفيذها.
+
+راجعت فعليًا القضية [#34 الخاصة بفعالية المنظومة الهندسية](https://github.com/bthwani2-boop/bthwani-work-tracking/issues/34?utm_source=chatgpt.com)، وهي ما زالت مفتوحة، وتصرح بأن الإنفاذ السلوكي والتغطية الشاملة لم يُقبلا بعد.
+
+# **ثامنًا: الإعدادات والتشغيل والتكامل**
+
+## **31. الإعدادات المتكررة في تطبيقات الهاتف**
+
+```
+apps/customer/app.config.ts
+apps/customer/mobile.config.json
+apps/customer/metro.config.cjs
+
+apps/merchant/app.config.ts
+apps/merchant/mobile.config.json
+apps/merchant/metro.config.cjs
+
+apps/captain/app.config.ts
+apps/captain/mobile.config.json
+apps/captain/metro.config.cjs
+
+tools/mobile/define-bthwani-expo-app.cjs
+```
+
+يجب التدقيق في ملكية كل إعداد وإمكانية الاعتماد على الإعدادات الأصلية، خصوصًا `watchFolders` وتكرار تعريف الحزم والتطبيقات والهويات.
+
+## **32. تكرار إعدادات الشبكة والمنافذ**
+
+توجد تعريفات وتحققات عبر:
+
+```
+infra/compose.yaml
+services/identity/clients/owner-endpoint.ts
+services/dsh/clients/owner-endpoint.ts
+services/wlt/clients/request-admission.ts
+apps/*/src/features/access/owner-configuration.ts
+tools/dev/verify-operator-http.mjs
+tests/operator-runtime/operator-browser-fixture.mjs
+```
+
+يجب إزالة التعريفات التشغيلية المتنافسة، والحفاظ على التوقعات المستقلة التي تؤدي وظيفة إثبات أمني.
+
+## **33. ارتباط التشغيل كله ببيئة اصطناعية معزولة**
+
+وجدت في Compose إعدادات صريحة مثل:
+
+```
+BTHWANI_ISOLATED_TEST_MODE
+BTHWANI_ISOLATED_CONTAINER_MODE
+IDENTITY_SYNTHETIC_PHONE_AUTH
+IDENTITY_ENABLE_ISOLATED_OPERATOR_PASSKEY_AUTH
+```
+
+هذه القيود جزء من الحماية المعتمدة حاليًا.
+
+لكن يجب عدم اعتبار التطبيقات والخدمات الناتجة عنها جاهزة للإنتاج. يلزم تدقيق كامل الفصل بين التشغيل التجريبي والتشغيل الفعلي، دون إزالة القيود الحامية أو إضافة محركات تشغيل بديلة.
+
+## **34. أصول Docker والإعدادات والتجاهل**
+
+```
+services/identity/backend/Dockerfile
+services/dsh/backend/Dockerfile
+services/wlt/backend/Dockerfile
+tests/infra/payment-mock/Dockerfile
+
+services/identity/.dockerignore
+services/dsh/.dockerignore
+services/wlt/.dockerignore
+
+infra/compose.yaml
+infra/.env.example
+infra/README.md
+```
+
+تحتاج إلى تدقيق سياقات البناء، والمخرجات، والملفات غير اللازمة داخل الصور، والـVolumes والـNetworks، والـHealthchecks، وإعادة البناء غير الضرورية، والبيئات المهجورة.
+
+لا يكفي قراءة Compose لإثبات أن الحاويات الفعلية على Lenovo تطابقه. هذا الجزء التشغيلي لم يُحسم في التدقيق الحالي.
+
+# **تاسعًا: جميع مجلدات الأساسات التي يجب فتحها للتدقيق المضاد**
+
+هذه قائمة تغطية للمجلدات الرئيسية، حتى لا يختزل العمل في العيوب الفردية المذكورة.
+
+| الأساس                                             | الملفات المتتبعة |
+| -------------------------------------------------- | ---------------- |
+| `services/identity/backend/internal/session/`      | 68               |
+| `services/wlt/backend/internal/wallet/`            | 47               |
+| `services/dsh/backend/internal/stores/`            | 31               |
+| `services/dsh/backend/internal/customercart/`      | 24               |
+| `services/dsh/backend/internal/policies/`          | 22               |
+| `services/dsh/backend/internal/catalog/`           | 20               |
+| `services/dsh/backend/internal/captainstanding/`   | 19               |
+| `services/dsh/backend/internal/discovery/`         | 14               |
+| `services/dsh/backend/internal/testfixture/`       | 10               |
+| `services/dsh/backend/internal/orders/`            | 9                |
+| `services/dsh/backend/internal/jsonwire/`          | 8                |
+| `services/dsh/backend/internal/notifications/`     | 7                |
+| `services/dsh/backend/internal/employees/`         | 7                |
+| `services/dsh/backend/internal/ownerschema/`       | 6                |
+| `services/dsh/backend/internal/dispatch/`          | 5                |
+| `services/dsh/backend/internal/fulfillment/`       | 5                |
+| `services/dsh/backend/internal/storecaptain/`      | 5                |
+| `services/dsh/backend/internal/identityaccess/`    | 5                |
+| `services/dsh/backend/internal/customeraccess/`    | 4                |
+| `services/dsh/backend/internal/storeaccess/`       | 4                |
+| `services/dsh/backend/internal/ownerbootstrap/`    | 4                |
+| `services/dsh/backend/internal/browseraccess/`     | 3                |
+| `services/dsh/backend/internal/publicid/`          | 2                |
+| `services/dsh/backend/internal/customeraddress/`   | 2                |
+| `services/dsh/backend/internal/customerfavorites/` | 2                |
+| `services/wlt/backend/internal/financialdomain/`   | 2                |
+
+لا توجد حصانة لأي مجلد منها، ولا يثبت الجدول أن كل ملف داخلها معيب.
+
+# **عاشرًا: السبب الشامل لتراكم هذه المشكلات**
+
+المشكلة ليست مجرد كثرة ملفات Transport أو SDK أو Scripts. توجد أنماط هندسية متكررة تفسر تراكم التعقيد.
+
+1
+
+**اختيار الميزة بدل المسؤولية كوحدة للتأسيس**
+
+إنشاء طبقات اتصال وتحكم واستعادة منفصلة لكل ميزة.
+
+2
+
+**التطوير فوق أساسات جزئية**
+
+إضافة العقود والشاشات والعملاء قبل اكتمال بعض القدرات المالكة.
+
+3
+
+**تراكم التعديلات داخل الأساس الجديد**
+
+الإبقاء على تعريفات قديمة ثم استبدالها داخل الـFresh Baseline نفسه.
+
+4
+
+**عدم توحيد الدلالات عبر الطبقات**
+
+اختلاف التحقق والتمثيل والقبول بين TypeScript وGo وSQL.
+
+5
+
+**توزيع الملكية التقنية**
+
+تكرار منطق HTTP والجلسات والاستعادة والإعدادات بين المكونات.
+
+6
+
+**تضخم آليات الإنفاذ**
+
+إنشاء أدوات وفحوص مخصصة تحتاج هي نفسها إلى اختبارات وصيانة.
+
+7
+
+**قصور إثبات ضرورة الموجود**
+
+عدم كفاية نجاح البناء والفحوص لإثبات سلامة البنية أو غياب الازدواجية.
+
+8
+
+**عدم اكتمال الانتقال**
+
+استمرار بعض المسارات والمواصفات والمحولات بعد ظهور بدائلها.
+
+هذه الأنماط مدعومة بعينات المصدر والتاريخ والعلاقات التي فحصتها، لكن إثبات انطباقها على كل مكوّن يحتاج استكمال تدقيقه.
+
+# **الحادي عشر: الأولويات الصحيحة للاستئصال**
+
+| الأولوية | الأساس                                                     |
+| -------- | ---------------------------------------------------------- |
+| P0       | صحة الاستحقاقات المالية والتسوية والوجهات والسحب والتعويض  |
+| P0       | التزامن والإلغاء والإصدارات وسلامة Ledger                  |
+| P0       | الهوية والصلاحيات وعزل البيانات والجلسات                   |
+| P0       | تطابق العقود والتمثيل والتحقق بين الطبقات                  |
+| P1       | محركات النقل الزائدة في التطبيقات الأربعة                  |
+| P1       | طبقات SDK والاستعادة والتكامل المتكررة                     |
+| P1       | الطلب والتوصيل والحيازة والحجوزات                          |
+| P1       | المحركات الهندسية والفحوص والأدوات المخصصة                 |
+| P1       | SQL Baseline وإزالة التعريفات المستبدلة                    |
+| P1       | الحوكمة والتعليمات وفعالية الإنفاذ                         |
+| P2       | التجزئة البنيوية والمسميات والملفات والتكوينات الزائدة     |
+| P2       | المواصفات والمراجع والمسارات القديمة بعد انتقال المستهلكين |
+
+# **الثاني عشر: ما لم يكتمل تدقيقه**
+
+لا أعتبر هذا التقرير إغلاقًا للتدقيق الشامل.
+
+جرد الملفات المتتبعة وعددها 1,431
+
+تم
+
+مطابقة HEAD المحلي والـUpstream
+
+تم
+
+تدقيق تاريخ إنشاء طبقات النقل
+
+تم
+
+اكتشاف الملفات المتطابقة حرفيًا
+
+تم
+
+استعلام Graphify الأصلي
+
+تم
+
+تدقيق أمثلة مالية وقواعد SQL حرجة
+
+تم
+
+قراءة كل ملف داخليًا بالكامل
+
+مفتوح
+
+تدقيق كل عقد OpenAPI دلاليًا
+
+مفتوح
+
+تدقيق PostgreSQL الفعلي والصلاحيات الحية
+
+مفتوح
+
+إثبات التزامن والمعاملات والأثر المالي
+
+مفتوح
+
+تدقيق جميع الرحلات والتفاعلات على Web وAndroid
+
+مفتوح
+
+تدقيق جميع الحاويات والعمليات على Lenovo وSurface
+
+مفتوح
+
+إثبات ضرورة كل اعتماد ومكتبة وPatch
+
+مفتوح
+
+مصالحة جميع قضايا GitHub ومصادر المتابعة
+
+مفتوح
+
+إثبات التغطية الشاملة دون استثناء
+
+مفتوح
+
+**الحكم النهائي:** لا ينبغي التعامل مع المشروع باعتباره أساسًا سليمًا يحتاج بعض التنظيف، ولا باعتباره أساسًا فاسدًا يستوجب حذف كل شيء. توجد عيوب فعلية جوهرية في المالية والعقود والتزامن والتجزئة والملكية التقنية، ومناطق كبيرة لم تثبت سلامتها بعد.
+
+التدقيق السابق والحالي لم يحققا بعد شرطك بتدقيق 100% من المحتوى الداخلي والسلوك والمستهلكين. هذه فجوة صريحة في التغطية، وليست شهادة سلامة للأجزاء غير المفحوصة. ولم أجرِ أي حذف أو تعديل لأن طلبك الحالي هو التدقيق والسرد.

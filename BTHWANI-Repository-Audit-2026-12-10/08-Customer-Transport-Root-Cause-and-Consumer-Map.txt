@@ -1,0 +1,65 @@
+# BTHWANI — السبب الجذري لتضخم النقل والجلسات — 2026-12-10
+تدقيق مصالحة المصدر: bb49f07132d1319d4f5f5cb269daa774ccb3cd89؛ مقارنة GitHub مع fb194ffeedd85bbb5ad9c2b8d9f7b2d4b4a7e102 أثبتت أن التغيير الوحيد governance/engineering.md. هذه وثيقة تشخيص وليست قانونًا أو سجل متابعة أو أمرًا بالحذف. مصدر التقرير: النص الثالث الذي قدمه المستخدم في الطلب الحالي؛ تمت إعادة قراءة جميع ملفات النقل العشرين فعليًا وفحص مراجع الاستيراد النصية والتاريخ.
+
+1. الجرد الكامل للمسارات المرصودة
+المسارات أدناه نسبية إلى apps/customer/src/features/؛ الرقم عدد الأسطر غير الفارغة، لا عدد الأسطر الفيزيائية. 20 ملفًا، 534 سطرًا. لا يشمل Operations/Recovery/Session/SDK/test ولا wallet-read.ts/web.ts.
+access/customer-session-transport.ts 32 | customer-session-transport.web.ts 26
+addresses/address-transport.ts 10 | address-transport.web.ts 68
+cart/cart-directory-transport.ts 8 | cart-directory-transport.web.ts 23
+cart/cart-transport.ts 44 | cart-transport.web.ts 17
+checkout/checkout-composition-transport.ts 17 | checkout-composition-transport.web.ts 29
+checkout/checkout-intent-transport.ts 23 | checkout-intent-transport.web.ts 33
+checkout/checkout-review-transport.ts 4 | checkout-review-transport.web.ts 33
+notifications/inbox-transport.ts 30 | inbox-transport.web.ts 27
+orders/order-transport.ts 20 | order-transport.web.ts 36
+stores/favorite-stores-transport.ts 29 | favorite-stores-transport.web.ts 25
+مطابقة إضافية بنمط الاسم نفسه في apps: Merchant 8 وCaptain 10؛ ليست جردًا نهائيًا لكل الوسطاء ولا تثبت أن Operator خالٍ منها.
+
+2. تاريخ التراكم — من git log --diff-filter=A للمسارات الحالية
+2026-11-18 04c71728a: جلسات Customer على Web/Native.
+2026-11-21 2544a7877: سلة متجر واحدة وdurable replay.
+2026-11-24 d8afe514c و843a7a68b: العناوين ومراجعة checkout.
+2026-11-25 2b5d3a62d و629e034d9: المفضلة ودليل السلال.
+2026-11-29 c439cfeec و5fb14e63b و42cfb5559 وae660f605 و7772564d1: إعادة تأسيس الحدود لكل ميزة.
+2026-12-01 8ac4d8c8b: الإشعارات.
+2026-12-02: قرار منع BFF والاتصال المباشر بحسب التقرير المقدم والحوكمة المالكة؛ ليس تاريخ إنشاء التكرار.
+2026-12-03 60723e022: استعادة checkout intent.
+2026-12-05 97aebf721: طلبات Web مباشرة إلى DSH.
+2026-12-06 0f203f922502622f32c83dbc2c418cbef8610cc0: إزالة application relays وربط الجلسات المباشرة؛ Git show يثبت 54 ملفًا، 606 إضافات و5759 حذفًا. cef1a3fcf: توضيح الملكية وعزل receipts دليل السلة.
+2026-12-07: انتقال إضافي إلى اتصال الملاك بحسب التقرير المقدم؛ لم أعد تدقيق كل التزام في هذا اليوم.
+النتيجة السببية: النمط بدأ قبل إزالة BFF؛ إزالة BFF خطوة صحيحة وليست سبب التجزئة. لا يثبت التاريخ وحده دوافع الأشخاص أو صلاحية حذف كل ملف.
+
+3. دليل المحتوى والمسؤوليات الفعلية
+checkout-composition-transport.web.ts / checkout-intent-transport.web.ts / checkout-review-transport.web.ts: تحقق familyId، readCustomerBrowserAdmission، signal.throwIfAborted، resolveIdentityBrowserOrigin وresolveDshBrowserOrigin، createBrowserCustomerCommerce، تنفيذ العملية، إرجاع expiresAt، تحويل فقد سياق Identity إلى signed-out وتحويل DshPublicError المستقر. في composition وintent معالجة settledExpiresAt وإرجاع unavailable عند عدم الإثبات؛ review يطبق checkoutReviewFailure. التفاصيل تختلف: intent يدعم directory/read/write؛ composition read/write؛ review قراءة/مراجعة. لا تسقط هذه الفروق عند توحيد الميكانيكية.
+addresses web: currentSession/execute وrunAddressOperation وقيود expiresAt/actor/familyId/dispatch وتحويل الأخطاء. Native binding إلى createNativeAddressTransport.
+cart web: owner(session) يعيد حل origins وإنشاء SDK؛ native execute يكرر verified native read وتحويل نتيجة ready/settled-error/signed-out. cart-operations وrecovery-storage مرتبطان بتسوية أثر الكتابة.
+cart-directory web: owner creation/session/ensureCurrent/identity error؛ native thin platform binding.
+orders web: runCustomerOwnerOperation و15000ms وverifyOrderSession/receipt؛ native يستخدم createNativeCustomerOwner. راجع الفرق الأمني والسلوكي للمهلة قبل أي توحيد.
+favorites والإشعارات: بالفعل يستخدمان createNativeCustomerOwner وcreateDirectCustomerOwner؛ مع ذلك يعيدان تركيب العميل والإعداد والتحقق. Web push يرفض التسجيل صراحة، Native ينفذ تسجيل الجهاز وتخزين معرفه؛ KEEP الفرق الصحيح ما دام العقد يتطلبه.
+session transport: Native يربط expo-secure-store وbindIsolatedIdentityStorage وخروج المستخدم وإلغاء push registration؛ Web يربط createBrowserIdentitySession وfamilyId وإعادة الجلسة. ليست مجرد وسيط زائد؛ لا حذف SecureStore أو الضوابط أو logout reconciliation.
+مالكو الأساس الحالي: apps/customer/src/features/access/customer-owner-session.ts:89 createNativeCustomerOwner، :165 createDirectCustomerOwner؛ owner-operation-lifetime.ts:12 runCustomerOwnerOperation؛ services/dsh/clients/private-owner-request.ts:233 createBrowserDshAccess؛ services/dsh/clients/browser-customer-commerce.ts. Identity SDK مالك الجلسة والمنح، DSH SDK مالك عقد التجارة، WLT SDK مالك عقد المال؛ packages/http-json مسؤول عن الميكانيكية التقنية القائمة، لا قرار تجاري.
+عيب مثبت: تكرار تركيب الاتصال وorigin/session/error/lifetime في عدة ميزات رغم وجود أدوات مشتركة. لا يثبت أن 20/20 ملفات قابلة للحذف، ولا أن كل استدعاء تحقق أمني زائد.
+
+4. المستهلكون النصيون المباشرون المكتشفون بواسطة git grep (مسارات نسبية إلى apps/customer/src/features/)
+customer-session-transport: access/identity-gate.tsx؛ addresses/address-transport.ts/web.ts؛ cart/cart-directory-transport.ts/web.ts، cart/cart-transport.ts/web.ts؛ checkout/checkout-composition-transport.ts/web.ts، checkout-intent-transport.ts/web.ts، checkout-review-transport.ts/web.ts؛ notifications/inbox-transport.ts؛ orders/order-transport.ts/web.ts؛ stores/favorite-stores-transport.ts؛ wallet/wallet-read.ts/web.ts.
+address-transport: addresses/address-transport.test.mjs، addresses/addresses-screen.tsx، checkout/checkout-review-form.tsx، checkout/delivery-address-review.tsx.
+cart-directory-transport: cart/cart-directory-transport.test.mjs، checkout/multi-store-checkout-screen.tsx.
+cart-transport: cart/cart-screen.tsx، cart/cart-transport.test.mjs، cart/use-store-cart.ts، checkout/checkout-screen.tsx.
+checkout-composition-transport: checkout/checkout-composition.test.mjs، checkout/multi-store-composition.tsx.
+checkout-intent-transport: checkout/checkout-intent-control.tsx، checkout/checkout-intent-transport.test.mjs، checkout/multi-store-composition.tsx.
+checkout-review-transport: checkout/checkout-review-form.tsx، checkout/checkout-review-transport.test.mjs.
+inbox-transport: notifications/inbox-transport.test.mjs، notifications/notifications-screen.tsx.
+order-transport: orders/order-screen.tsx، orders/order-transport.test.mjs.
+favorite-stores-transport: stores/favorite-stores-transport.test.mjs، stores/favorite-stores.tsx.
+الجرد نصي مباشر لا يغطي resolution الديناميكي، package exports وMetro/Vite، routes غير المباشرة، اختبار السلوك أو جميع المستهلكين خارج Customer.
+
+5. تحليل السبب وفئة الخلل
+تنظيم العرض حسب الميزة مشروع؛ اختيار الميزة لتملك transport/identity/session/lifetime مشتركة ليس مبررًا بمجرد التنظيم. تطوير الميزة منفردة، تقسيم المنصة على مستوى كل ميزة، اختلاف أشكال النتيجة والخطأ، توزيع lifetime بين SDK والتطبيق، استمرار بعض المحولات بعد حذف BFF: أسباب مدعومة بالعينة والتاريخ. غياب إنفاذ منع التكرار الدلالي تفسير محتمل وليس إثباتًا لخطأ إداري أو بشري.
+التصور الحالي في العينات: Screen/feature → transport الخاص → قبول الجلسة ودورة حياة العملية → SDK → الخدمة المالكة. التصور المستهدف المنطقي: Screen/feature وسياق المنصة/العرض → SDK المالك مباشرة مع التحقق المناسب عند الحدود → API المالكة، باستخدام الميكانيكية الأصلية القائمة. ليس تصميم طبقة وسيطة جديدة.
+DELETE: إزالة عمليات إعادة التقديم والتعريف المتكرر بعد إثبات المسؤولية الزائدة وانتقال المستهلكين. REFOUND: كامل أساس الاتصال والجلسة والإلغاء والنتيجة غير المحسومة والاستعادة لدى التطبيقات والملاك. KEEP: الفروق الأمنية للمنصات، SecureStore، session family، حراسة actor، operation identity، dispatch/readback، حماية expiry والرفض، حالة العرض وأعمال الميزة الفريدة. MIGRATE: كل المستهلكين المباشرين وغير المباشرين والديناميكيين والاختبارات والعقود. PREVENT: منع إنشاء محرك نقل جديد لكل ميزة أو إضافة CustomerTransportManager أو UniversalApiGateway أو BFF أو wrapper عام يعيد ابتلاع المحركات.
+الحكم النهائي لكل مسار DELETE/KEEP/REFOUND يبقى مفتوحًا حتى إثبات ضرورته كاملة؛ لا DELETE آلي بناء على الاسم أو عدد الأسطر.
+Merchant/Captain/Operator وwallet-read وأساس SDK/recovery/HTTP/JSON ضمن فئة التدقيق نفسها، دون افتراض تطابق كل ملف. راجع 01، 06 و07 للتغطية الأوسع.
+
+6. معايير إثبات المعالجة
+مصدر واحد للإعداد التقني عند مالكه دون خلط الاختبارات المستقلة؛ تصحيح session/role/resource admission، browser cookie/grant مقابل native bearer وsecure storage؛ anonymous access حيث يسمح المالك؛ انقضاء المهلة/الجلسة/تبديل الحساب/إلغاء الصلاحية أثناء العملية؛ فصل النتائج المستقرة عن unknown effect؛ عدم مضاعفة الكتابة؛ اختبار فقد الشبكة وإعادة التحميل/الإقلاع واستعادة المعاملة بعد إغلاق التطبيق؛ منع كشف بيانات actor آخر؛ اختبار كل رحلة متأثرة عبر Web/Android وSDK/API/DB الأصلية؛ حفظ الأدلة للمرشح الفعلي؛ حذف الكود والمراجع المستبدلة بعد انتقال مثبت؛ لا علاج بتغيير الأسماء أو تقليل الاختبارات.
+حالة العمل: تدقيق مصدر وتاريخ وجرد مراجع نصية فقط؛ لم تُنفذ معالجة الكود أو اختبارات السلوك أو القبول التشغيلي، ولم تثبت تغطية جميع ملفات المستودع.

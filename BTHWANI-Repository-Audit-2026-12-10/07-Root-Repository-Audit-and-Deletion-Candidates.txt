@@ -1,0 +1,857 @@
+# **التدقيق الجذري الشامل لمشروع BThwani — الملفات والتعقيدات الواجب استئصالها**
+
+التدقيق المطلوب لا يقتصر على الملفات القديمة أو الكود غير المستخدم؛ بل يشمل كل مكوّن يضيف سلطة موازية، أو محركًا زائدًا، أو وسيطًا غير ضروري، أو تعقيدًا تشغيليًا، أو فحصًا مضللًا، أو مسؤولية في غير موضعها، حتى لو كان يعمل حاليًا.
+
+## **1. الحقيقة الحية للمستودع**
+
+تم الوصول فعليًا إلى جهاز Surface وقراءة المستودع المحلي، وليس الاعتماد على نسخة قديمة أو أسماء الملفات المذكورة سابقًا.
+
+| العنصر                         | النتيجة المرصودة                           |
+| ------------------------------ | ------------------------------------------ |
+| المستودع                       | `bthwani2-boop/samrim`                     |
+| المسار المحلي                  | `D:\samrim`                                |
+| الفرع المحلي                   | `codex/runtime-acceptance-20261209`        |
+| HEAD المحلي                    | `fb194ffeedd85bbb5ad9c2b8d9f7b2d4b4a7e102` |
+| الملفات المتتبعة               | 1,431                                      |
+| Worktree                       | واحد                                       |
+| التغييرات المحلية غير الملتزمة | لم تظهر عند الفحص الأولي                   |
+| الفرع الافتراضي `main`         | محمي                                       |
+| قبول انتقال الحوكمة            | `NOT_READY`                                |
+
+**أول خلل مثبت في المراجع:** الملف المرفق `engineering-references.txt` يشير إلى الفرع `codex/platform-refoundation-20261128`، الذي لم يعد موجودًا في GitHub. يجب تحديث المرجع المستهلك إلى المصدر الحي، وعدم تثبيت أسماء الفروع المؤقتة في التعليمات أو الأدوات.
+
+كذلك اختلف HEAD المحلي عن SHA الذي أعادته GitHub للفرع نفسه عند الاستعلام الأول. لذلك اعتمدت النسخة المحلية المرصودة أساسًا للتدقيق، دون افتراض تطابقها مع النسخة المنشورة أو إجراء أي تغيير عليها.
+
+## **2. حجم الأساس الذي يحتاج التدقيق**
+
+# **1,431 ملفًا**
+
+توزيع الملفات المتتبعة في المستودع المحلي عند الجرد
+
+services
+
+625
+
+apps
+
+486
+
+specs
+
+99
+
+tools
+
+49
+
+packages
+
+48
+
+tests
+
+40
+
+بقية المستودع
+
+84
+
+وتبين من إعادة التحقق بواسطة Git الأصلي أن HEAD المحلي والـUpstream والفرع المنشور أصبحت جميعها تشير إلى SHA نفسه المذكور أعلاه.
+
+كما تم تشغيل Graphify فعليًا بالإصدار `0.9.126` والاستعلام عن علاقات النقل والجلسات والصلاحيات والاستعادة والاختبارات. أعاد الرسم التشخيصي 12,708 عقد، لكن لم تثبت حداثة كامل الرسم؛ لذلك لا أعتبره شهادة تغطية كاملة.
+
+# **3. العيوب المثبتة التي تستوجب الحذف أو إعادة التأسيس**
+
+## **3.1 ملف خطة تنفيذ وهمية داخل المواصفات**
+
+خلل مثبت
+
+```
+specs/032-wlt-settlement-intake-http-and-sdk/plan.md
+```
+
+هذا الملف مطابق حرفيًا، حتى على مستوى Git Blob، للملف:
+
+```
+.specify/templates/plan-template.md
+```
+
+وما زال يحتوي على:
+
+- `[FEATURE]`
+- `[DATE]`
+- `[###-feature-name]`
+- خيارات معمارية افتراضية لا تمثل المشروع.
+- متطلبات لاستبدال محتوى القالب لم تنفذ.
+
+**القرار: DELETE للمحتوى الوهمي، ثم REFOUND للخطة اللازمة.**
+
+وجود ملف باسم `plan.md` لا يعني أن التخطيط نُفذ. يجب تدقيق جميع المواصفات الـ99 لاكتشاف بقية القوالب غير المستكملة، وحذف النسخ الوهمية وإعادة تأسيس الخطط الضرورية باستخدام Spec Kit الأصلي.
+
+القالب الرسمي نفسه يبقى محفوظًا.
+
+## **3.2 حالات الإنجاز المتكررة داخل ملفات المواصفات**
+
+وجدت حالات ثابتة داخل الملفات التالية:
+
+| المجلد داخل `specs/`                                     | الحالة المكتوبة       |
+| -------------------------------------------------------- | --------------------- |
+| `024-dsh-fulfillment-and-membership-http-contracts`      | Active Implementation |
+| `025-dsh-fulfillment-runtime-and-captain-dispatch-ui`    | Active Implementation |
+| `026-wlt-merchant-commission-receivables`                | In Progress           |
+| `027-wlt-commission-remittance-command`                  | In Progress           |
+| `028-wlt-beneficiary-destinations-and-settlement-intake` | In Progress           |
+| `029-dsh-remote-push-device-registration`                | In Progress           |
+| `030-captain-background-location-tracking`               | In Progress           |
+| `031-operator-finance-beneficiary-destinations-ui`       | Complete              |
+| `032-wlt-settlement-intake-http-and-sdk`                 | In Progress           |
+| `033-wlt-manual-withdrawal-and-compensation`             | In Progress           |
+
+خصوصًا:
+
+```
+specs/031-operator-finance-beneficiary-destinations-ui/spec.md
+```
+
+يعلن `Complete` بينما محتواه الذي قرأته يصف نطاق التنفيذ فقط، ولا يثبت القبول التشغيلي.
+
+**المطلوب:** حذف سلطة إعلان حالة الإنجاز من المواصفات عندما تنافس مصدر المتابعة المالك. الاحتفاظ بالمتطلبات والتصميم والتاريخ والروابط الضرورية، وعدم اعتبار وجود `Complete` دليلًا على قبول الميزة.
+
+كذلك يجب إزالة الاعتماد التشغيلي على أسماء الفروع المؤقتة المثبتة داخل المواصفات. يجوز حفظها باعتبارها بيانات تاريخية لا أوامر لتحديد المرشح الحي.
+
+## **3.3 ثلاثة محركات متشابهة لقبول تمثيل HTTP وJSON في Go**
+
+هذه من أهم مناطق التعقيد التي ظهرت في قراءة المحتوى الداخلي، وليس أسماء الملفات فقط.
+
+```
+services/dsh/backend/internal/jsonwire/request.go
+
+services/identity/backend/internal/session/request_admission.go
+
+services/wlt/backend/internal/wallet/request_admission.go
+
+services/wlt/backend/internal/wallet/owner_transport.go
+```
+
+وجدت تكرارًا مباشرًا في منطق:
+
+- قبول `Content-Type`.
+- تحليل `application/json` وUTF-8.
+- التحقق من `Content-Length`.
+- ضبط حدود قراءة الجسم.
+- قبول أو رفض Transfer Encoding.
+- رفض Headers وTrailers غير المسموح بها.
+- إعادة التحقق من تمثيل الطلب بعد EOF.
+- قبول الطلبات الفارغة.
+
+دالة قبول JSON في Identity مماثلة في جوهرها لنظيرتها في DSH، ويعيد WLT تنفيذ القاعدة نفسها.
+
+**القرار الهندسي:** إعادة تأسيس المسؤولية التقنية المشتركة، وحذف تطبيقاتها المتكررة بعد إثبات التكافؤ وانتقال المستهلكين.
+
+لا يعني ذلك دمج الصلاحيات أو قواعد الهوية والمال والتجارة. يجب أن تبقى مصادقة كل خدمة وتفويضها والتحقق من قواعدها مستقلة عند حدود الثقة. الذي ينبغي توحيده هو الميكانيكية التقنية المتطابقة فقط، بعد التحقق من إمكانية ذلك دون إنشاء اعتماد معماري خاطئ بين الخدمات.
+
+## **3.4 تضخم طبقة التعليمات الرئيسية**
+
+الملف:
+
+```
+AGENTS.md
+```
+
+يتضمن تفاصيل تشغيلية طويلة جدًا تتعلق بـGraphify وSpec Kit وUI/UX Pro Max، وبعضها يصف آليات داخلية دقيقة، مثل الأقفال، والمخرجات، والـhash، ومسارات التخزين والإثبات.
+
+جزء من ذلك ضروري، لكن هناك تشابكًا واضحًا بين:
+
+```
+AGENTS.md
+governance/engineering.md
+governance/instruction-architecture.md
+REPOSITORY-STRUCTURE.md
+infra/README.md
+```
+
+**المطلوب إعادة تأسيس حدود المسؤوليات بينها، لا حذف الحوكمة.**
+
+يجب حذف الفقرات المتكررة التي تعيد تعريف قانون مالك آخر، والإبقاء على التوجيه المختصر إليه. وتبقى شروط تطبيق الأدوات مع مالكها الحقيقي، دون إنشاء ملف حوكمة إضافي.
+
+مرجع Claude المرفق نفسه يوصي في الصفحات 22–26 بمصدر حقيقة واحد، وتعليمات بدء مختصرة، ومهارات مرتبطة بمالك السياسة بدل إعادة كتابة السياسة في أماكن متعددة. هذه إرشادات مساعدة وليست سلطة تعلو على حوكمة BThwani.
+
+# **4. الأدوات والمحركات والفحوص التي يجب إخضاعها للاستئصال الجذري**
+
+المجلد `tools/` يحتوي على 49 ملفًا. عدد منها ينفذ منطقًا مخصصًا كبيرًا فوق الأدوات الأصلية، وبعضها أصبح منظومة هندسية بحد ذاته.
+
+هذه ليست قائمة حذف أعمى، بل قائمة بأسماء الملفات ومسؤولياتها التي يجب إثبات ضرورتها. كل جزء يثبت أنه يكرر مسؤولية أداة أصلية دون إضافة لازمة يجب حذفه مع جميع مستهلكيه.
+
+| الملف                                            | الأسطر المرصودة | الأولوية |
+| ------------------------------------------------ | --------------- | -------- |
+| `tools/dev/generate-openapi-operations.test.mjs` | 962             | عالية    |
+| `tools/dev/ci-workflow.test.mjs`                 | 832             | عالية    |
+| `tools/dev/source-test-discovery.test.mjs`       | 766             | عالية    |
+| `tools/mobile/verify-app-identity.mjs`           | 600             | عالية    |
+| `tools/dev/generate-openapi-operations.mjs`      | 592             | عالية    |
+| `tools/mobile/verify-application-boundaries.mjs` | 510             | عالية    |
+| `tools/dev/check-go.mjs`                         | 446             | عالية    |
+| `tools/mobile/verify-rtl.mjs`                    | 398             | عالية    |
+| `tools/security/verify-secrets.mjs`              | 364             | حرجة     |
+| `tools/dev/run-coverage.mjs`                     | 350             | عالية    |
+| `tools/dev/verify-workspace.mjs`                 | 323             | عالية    |
+| `tools/dev/verify-operator-http.mjs`             | 278             | عالية    |
+| `tools/mobile/define-bthwani-expo-app.cjs`       | 276             | عالية    |
+| `tools/dev/graphify-local.mjs`                   | 252             | عالية    |
+
+عدد الأسطر هنا مؤشر على التعقيد وليس دليلًا مستقلًا على وجود عيب.
+
+## **4.1 محركات اكتشاف الاختبارات وتشغيلها**
+
+```
+tools/dev/run-coverage.mjs
+tools/dev/source-test-discovery.mjs
+tools/dev/source-test-discovery.test.mjs
+tools/dev/check-go.mjs
+tools/dev/check-go.test.mjs
+tools/dev/source-snapshot.mjs
+tools/dev/source-snapshot.test.mjs
+```
+
+**المشكلة المرصودة:** ما زال المشروع يحتوي على طبقة مخصصة لاكتشاف الاختبارات وتصنيفها واختيارها وتشغيلها، فوق Node وGo وNx.
+
+وجدت تحديدًا قائمة يدوية باسم `windowsPlatformOwners` داخل `source-test-discovery.mjs` تحتوي على تسعة مسارات اختبارات ثابتة.
+
+هذه القائمة معرضة لعدم شمول اختبارات Windows الجديدة تلقائيًا.
+
+كما أن جميع مشاريع TypeScript الاثني عشر تعتمد على المشغل المركزي نفسه:
+
+```
+node ../../tools/dev/run-coverage.mjs --project
+```
+
+المطلوب:
+
+- إزالة قوائم الاختبارات اليدوية عندما يمكن استبدالها باكتشاف أصلي موثوق.
+- حذف التصنيفات المتكررة وغير الضرورية.
+- إزالة منطق التغطية والتشغيل الذي توفره الأدوات الأصلية بالفعل.
+- الإبقاء فقط على العزل والتحقق والتنسيق الذي لا توفره الأدوات الأصلية بصورة كافية.
+- عدم إنشاء مشغل جديد بديل للمشغل الحالي.
+
+## **4.2 محلل مسارات TypeScript المخصص**
+
+```
+tools/dev/ts-resolver.mjs
+tools/dev/ts-resolver.test.mjs
+```
+
+قرأت التنفيذ، وهو يستخدم `registerHooks` لتجربة الامتدادات التالية عند فشل Node في حل مسار استيراد نسبي:
+
+```
+.ts
+.tsx
+.js
+/index.ts
+/index.tsx
+```
+
+هذا يعني وجود سلوك مخصص لحل الاستيرادات فوق Node.
+
+**الهدف المستهدف:** استخدام مسارات الاستيراد الصريحة والمتوافقة مع Node وTypeScript وMetro وVite، ثم حذف هذا المحلل واختباراته إذا أمكن انتقال جميع المستهلكين إليه دون فقد توافق أو وظائف.
+
+يجب ألا يتحول المحلل إلى حل دائم لمشكلات بنية الاستيرادات.
+
+## **4.3 مولد عقود OpenAPI المخصص**
+
+```
+tools/dev/generate-openapi-operations.mjs
+tools/dev/generate-openapi-operations.test.mjs
+```
+
+ومخرجاته:
+
+```
+services/dsh/clients/generated/dsh-operations.ts
+services/identity/clients/generated/identity-operations.ts
+services/wlt/clients/generated/wlt-operations.ts
+```
+
+يجب تدقيق سبب الحاجة إلى مولد مخصص بهذا الحجم، مع وجود Redocly وعقود OpenAPI أصلية.
+
+المطلوب هو إزالة أي تحليل أو توليد أو تحقق متكرر تستطيع الأدوات الأصلية تنفيذه، والإبقاء على التحويلات الضرورية الخاصة بالعقود والصلاحيات التي لا توفرها.
+
+لا يجوز حذف المخرجات المولدة قبل انتقال مستهلكيها، ولا يجوز أيضًا اعتبار الكود المولد مصدرًا مستقلًا للصلاحيات.
+
+## **4.4 منظومة Graphify المخصصة**
+
+```
+tools/dev/graphify-local.mjs
+tools/dev/graphify-local.test.mjs
+.graphifyignore
+```
+
+التنفيذ الحالي يستخدم Graphify الأصلي ويحتوي على طبقة إضافية لسلامة المسارات وإثبات هوية المصدر والمخرجات.
+
+المطلوب تدقيق كل مسؤولية داخل هذه الطبقة، خصوصًا:
+
+- حساب بصمات الملفات.
+- تحديد العضوية في الرسم.
+- إعادة التحقق من المصدر.
+- اختيار مسارات المخرجات.
+- إنشاء الرسم المؤقت للإثبات.
+- تكرار فحوص الأمان.
+
+كل وظيفة توفرها Graphify الأصلية بصورة كافية يجب ألا يعاد تنفيذها داخل المشروع.
+
+لكن لا يوجد دليل حالي كافٍ لحذف المحول كله؛ فقد أثبت الاستعلام الفعلي أنه مستخدم.
+
+## **4.5 محركات فحص تطبيقات الهاتف**
+
+```
+tools/mobile/verify-app-identity.mjs
+tools/mobile/verify-app-identity.test.mjs
+
+tools/mobile/verify-application-boundaries.mjs
+tools/mobile/verify-application-boundaries.test.mjs
+
+tools/mobile/verify-rtl.mjs
+tools/mobile/verify-rtl.test.mjs
+
+tools/mobile/verify-native-config.test.mjs
+
+tools/mobile/define-bthwani-expo-app.cjs
+tools/mobile/define-bthwani-expo-app.d.cts
+```
+
+يجب حذف الأجزاء التي تعيد بناء منطق Expo أو React Native أو Metro أو TypeScript أو أدوات تحليل الاعتماديات.
+
+المطلوب الإبقاء على فحوص خصائص BThwani الفعلية، مثل الهويات المحمية وعزل التطبيقات والاتجاه العربي، لا إنشاء بديل محلي لأدوات المنصة.
+
+## **4.6 منظومة اختبار استضافة الويب**
+
+```
+tools/dev/web-document.mjs
+tools/dev/web-document.test.mjs
+
+tools/dev/web-http.mjs
+tools/dev/web-http.test.mjs
+
+tools/dev/web-smoke-environment.mjs
+tools/dev/web-smoke-environment.test.mjs
+
+tools/dev/verify-operator-http.mjs
+tools/dev/verify-operator-http.test.mjs
+
+tools/mobile/expo-spa-document.mjs
+tools/mobile/expo-spa-document.test.mjs
+
+tools/mobile/verify-expo-web-http.mjs
+tools/mobile/verify-expo-web-http.test.mjs
+```
+
+هذه مجموعة كبيرة من الأدوات المخصصة للتشغيل المعزول وفحص HTTP ووثائق الويب.
+
+يجب إعادة تقييمها جميعًا كأساس واحد، مع الفصل بين:
+
+- تشغيل التطبيق الفعلي بواسطة Expo أو Vite.
+- الاختبار الفعلي بواسطة Playwright.
+- فحوص HTTP الضرورية.
+- عزل الأسرار وبيئة الاختبار.
+- الفحوص التي تكرر بعضها أو لا تثبت سلوك المستخدم.
+
+الأجزاء غير اللازمة يجب حذفها، وليس تغليفها داخل مشغل إضافي.
+
+# **5. التضخم والتجزئة داخل التطبيقات**
+
+## **5.1 تضخم طبقات النقل داخل تطبيق Customer**
+
+وجدت هذه المجموعة:
+
+```
+apps/customer/src/features/
+├── access/
+│   ├── customer-session-transport.ts
+│   └── customer-session-transport.web.ts
+├── addresses/
+│   ├── address-transport.ts
+│   └── address-transport.web.ts
+├── cart/
+│   ├── cart-transport.ts
+│   ├── cart-transport.web.ts
+│   ├── cart-directory-transport.ts
+│   └── cart-directory-transport.web.ts
+├── checkout/
+│   ├── checkout-composition-transport.ts
+│   ├── checkout-composition-transport.web.ts
+│   ├── checkout-intent-transport.ts
+│   ├── checkout-intent-transport.web.ts
+│   ├── checkout-review-transport.ts
+│   └── checkout-review-transport.web.ts
+├── notifications/
+│   ├── inbox-transport.ts
+│   └── inbox-transport.web.ts
+├── orders/
+│   ├── order-transport.ts
+│   └── order-transport.web.ts
+└── stores/
+    ├── favorite-stores-transport.ts
+    └── favorite-stores-transport.web.ts
+```
+
+قرأت تنفيذ النقل الخاص بالسلة والعناوين على المنصتين.
+
+ظهر تكرار في المسؤوليات المتعلقة باستعادة الجلسة، والتحقق من هوية المستخدم، وتحديد عنوان الخدمة، وانتهاء صلاحية الأدلة، والإلغاء، وتحويل الأخطاء.
+
+مع وجود هذه العقود والعملاء:
+
+```
+services/dsh/clients/
+services/identity/clients/
+services/wlt/clients/
+packages/http-json/
+```
+
+فإن الهدف الصحيح هو ألا تتحول كل ميزة إلى محرك نقل وجلسات مستقل.
+
+**المطلوب:** نقل الميكانيكية المتكررة إلى مالكها القائم وحذف الطبقات التي لا تضيف مسؤولية عرض أو سلوكًا خاصًا بالميزة. مع الاحتفاظ بالفروق الأمنية الحقيقية بين Web وNative.
+
+## **5.2 طبقات النقل داخل Merchant**
+
+```
+apps/merchant/src/features/access/admission-transport.ts
+apps/merchant/src/features/catalog/catalog-transport.ts
+apps/merchant/src/features/employees/employee-transport.ts
+apps/merchant/src/features/finance/commercial-agreement-transport.ts
+apps/merchant/src/features/onboarding/store-registration-transport.ts
+apps/merchant/src/features/orders/merchant-orders-transport.ts
+apps/merchant/src/features/stores/store-availability-transport.ts
+apps/merchant/src/features/stores/store-profile-transport.ts
+```
+
+تخضع جميعها للمبدأ نفسه: إذا كان الملف يعيد تقديم SDK المالك دون مسؤولية مميزة، فيجب حذفه بعد انتقال المستهلكين.
+
+لا يكفي تغيير اسم `transport` إلى `adapter` أو `controller`.
+
+## **5.3 طبقات النقل داخل Captain**
+
+```
+apps/captain/src/features/access/admission-transport.ts
+apps/captain/src/features/access/admission-transport.web.ts
+apps/captain/src/features/dispatch/dispatch-transport.ts
+apps/captain/src/features/dispatch/dispatch-transport.web.ts
+apps/captain/src/features/notifications/inbox-transport.ts
+apps/captain/src/features/notifications/inbox-transport.web.ts
+apps/captain/src/features/wallet/wallet-transport.ts
+apps/captain/src/features/wallet/wallet-transport.web.ts
+apps/captain/src/features/wallet/captain-settlement-transport.ts
+apps/captain/src/features/wallet/captain-settlement-transport.web.ts
+```
+
+يجب إخضاعها لتدقيق موحد مع Customer وMerchant، وليس معالجة كل تطبيق بصورة منفصلة مع تكرار الحل نفسه.
+
+# **6. منظومة استعادة العمليات والأوامر**
+
+هذه من أخطر المناطق؛ لأن الخطأ فيها قد يؤدي إلى تكرار أثر مالي أو تجاري، وليس مجرد زيادة حجم الكود.
+
+المسارات المرصودة:
+
+```
+packages/recovery-lock/
+packages/expo-experience/src/recovery-storage.native.ts
+packages/expo-experience/src/recovery-storage.web.ts
+
+apps/customer/src/features/mutation-recovery/
+apps/customer/src/features/addresses/address-recovery.ts
+apps/customer/src/features/cart/cart-recovery.ts
+apps/customer/src/features/checkout/checkout-composition-recovery.ts
+apps/customer/src/features/checkout/checkout-intent-recovery.ts
+
+apps/merchant/src/features/mutation-recovery/
+apps/merchant/src/features/catalog/catalog-command-recovery.ts
+apps/merchant/src/features/finance/commercial-agreement-recovery.ts
+apps/merchant/src/features/onboarding/store-registration-recovery.ts
+apps/merchant/src/features/stores/store-command-recovery.ts
+
+apps/control-panel/src/features/command-recovery/
+apps/control-panel/src/features/access/operator-permission-recovery.ts
+apps/control-panel/src/features/operations/store-pause-recovery.ts
+
+services/dsh/clients/employee-registration-recovery.ts
+services/wlt/clients/agreement-recovery.ts
+```
+
+قراءة التنفيذ أثبتت أن جزءًا من المسؤولية المشتركة نُقل بالفعل إلى `packages/recovery-lock`، وأن Customer وMerchant يستخدمان `withLockedRecoveryGeneration`.
+
+لذلك لا يجوز اعتبار جميع هذه الملفات محركات مستقلة لمجرد اختلاف أسمائها.
+
+المطلوب تحديدًا:
+
+| المسؤولية           | الأساس الصحيح         |
+| ------------------- | --------------------- |
+| القفل التقني        | آلية تقنية واحدة      |
+| التخزين المحلي      | آلية أصلية لكل منصة   |
+| التحقق من الجلسة    | Identity وحدود المالك |
+| التحقق من أثر الطلب | الخدمة المالكة للأثر  |
+| Idempotency         | المالك الفعلي للعملية |
+| استعادة العرض       | التطبيق المعني        |
+| إثبات النجاح المالي | WLT                   |
+
+يجب حذف أي آلية ثانية تعيد تنفيذ واحدة من هذه المسؤوليات دون حاجة، مع حماية الأقفال الفعلية وسجلات العمليات غير المحسومة وحقوق المستخدمين.
+
+# **7. تضخم عملاء الخدمات SDKs**
+
+الجرد المرصود:
+
+| المسار                       | عدد الملفات، بما فيها الاختبارات |
+| ---------------------------- | -------------------------------- |
+| `services/dsh/clients/`      | 91                               |
+| `services/identity/clients/` | 22                               |
+| `services/wlt/clients/`      | 38                               |
+| الإجمالي                     | 151                              |
+
+يجب تدقيق ملفات DSH التالية خصوصًا:
+
+```
+browser-customer-commerce.ts
+private-owner-request.ts
+owner-endpoint.ts
+owner-response.ts
+owner-error.ts
+wire-values.ts
+owner-datetime.ts
+operation-attempt.ts
+registration-policy-evidence.ts
+catalog-admission.ts
+policy-reason.ts
+```
+
+وفي Identity:
+
+```
+transport.ts
+owner-endpoint.ts
+owner-response.ts
+identity-evidence.ts
+```
+
+وفي WLT:
+
+```
+transport.ts
+request-admission.ts
+native-connection.ts
+financial-domain.ts
+errors.ts
+```
+
+وجدت أن جزءًا من التحليل التقني للعناوين موجود بالفعل في `packages/http-json`، لكن كل SDK ما زال يحتوي على منطق إضافي لقبول العناوين والنقل.
+
+**المطلوب:** استخراج الحدود الفعلية بين ما هو تقني مشترك وما هو خاص بعقد الخدمة، وحذف التنفيذ المتكرر غير اللازم.
+
+لا ينبغي دمج قواعد التجارة والهوية والمال داخل عميل ضخم مشترك، أو إضعاف تحقق كل مالك عند حدوده الأمنية.
+
+# **8. الملفات المتطابقة حرفيًا**
+
+استخدمت Git Blob hashes لاكتشاف الملفات ذات المحتوى المتطابق. ظهرت المجموعات التالية:
+
+| المجموعة                                                   | العدد | القرار المبدئي                       |
+| ---------------------------------------------------------- | ----- | ------------------------------------ |
+| `app/+not-found.tsx` و`app/_sitemap.tsx` في تطبيقات الهاتف | 6     | فحص ضرورة مسارات Expo الأصلية        |
+| `metro.config.cjs` في التطبيقات الثلاثة                    | 3     | فحص الإعدادات الزائدة                |
+| `.gitignore` في التطبيقات الثلاثة                          | 3     | فحص إمكانية الاكتفاء بالتجاهل الجذري |
+| `.dockerignore` في الخدمات الثلاث                          | 3     | فحص سياقات بناء Docker               |
+| `tsconfig.json` في مجموعات متعددة                          | 10    | فحص التكرار مقابل متطلبات الأدوات    |
+| `go.sum` في DSH وWLT                                       | 2     | KEEP إذا كانت وحدات Go مستقلة        |
+| قالب Spec Kit والخطة 032                                   | 2     | استبدال الخطة الوهمية                |
+
+## **8.1 ملفات Metro**
+
+```
+apps/customer/metro.config.cjs
+apps/merchant/metro.config.cjs
+apps/captain/metro.config.cjs
+```
+
+الملفات الثلاثة متطابقة وتستخدم الإعداد الأصلي مع إضافة `watchFolders` للحزم وعملاء الخدمات.
+
+يجب اختبار إمكانية الاعتماد على دعم Expo الأصلي للـMonorepo والاستغناء عن الإعدادات اليدوية إن لم تعد لازمة في الإصدار المثبت.
+
+لا ينبغي إنشاء محرك Metro مشترك مخصص لمجرد التخلص من ثلاثة ملفات صغيرة.
+
+## **8.2 ملفات Sitemap**
+
+```
+apps/customer/app/_sitemap.tsx
+apps/merchant/app/_sitemap.tsx
+apps/captain/app/_sitemap.tsx
+```
+
+محتواها جميعًا:
+
+```
+export { MobileRouteNotFound as default } from "@bthwani/expo-experience/navigation";
+```
+
+وهو نفس محتوى ملفات `+not-found.tsx`.
+
+لكن وجدت فحصًا داخل `tools/mobile/verify-native-config.test.mjs` يفرض وجود كلا المسارين.
+
+يجب تدقيق **سبب إنشاء المسار وسبب فرضه بواسطة الفحص**، واستخدام آلية Expo الأصلية إذا كانت تحقق متطلبات المشروع. حذف الملف وحده دون معالجة الفحص المرتبط ليس معالجة جذرية.
+
+# **9. المواصفات المجزأة حسب طبقات التنفيذ**
+
+وجدت 34 مجلد مواصفات بإجمالي 99 ملفًا.
+
+تظهر التجزئة خصوصًا هنا:
+
+```
+specs/020-dsh-captain-dispatch-baseline/
+specs/021-dsh-custody-handoff-delivery-pickup-baseline/
+specs/022-dsh-store-captain-membership-baseline/
+specs/023-dsh-captain-dispatch-http-contract/
+specs/024-dsh-fulfillment-and-membership-http-contracts/
+specs/025-dsh-fulfillment-runtime-and-captain-dispatch-ui/
+```
+
+وكذلك:
+
+```
+specs/026-wlt-merchant-commission-receivables/
+specs/027-wlt-commission-remittance-command/
+specs/028-wlt-beneficiary-destinations-and-settlement-intake/
+specs/031-operator-finance-beneficiary-destinations-ui/
+specs/032-wlt-settlement-intake-http-and-sdk/
+specs/033-wlt-manual-withdrawal-and-compensation/
+```
+
+يجب التمييز بين تقسيم التنفيذ المشروع إلى زيادات مستقلة وبين إنشاء مواصفات متنافسة لنفس القدرة بسبب تقسيمها إلى Database ثم API ثم SDK ثم UI ثم Runtime.
+
+إذا ثبت أن المواصفات اللاحقة تستبدل السابقة أو تعيد تعريف متطلباتها، يجب توحيد المتطلبات الفعالة وحذف النسخ المستبدلة، مع حفظ التاريخ والالتزامات الفريدة.
+
+# **10. الحوكمة والتوثيق التاريخي**
+
+هذه الملفات تحتاج مراجعة محتواها وضرورتها الحالية:
+
+```
+docs/reference/DONOR-GOVERNANCE-SECTION-CENSUS.md
+docs/reference/DONOR-SERVICE-SQL-SOURCE-CENSUS.md
+docs/reference/HISTORICAL-CONTROL-PANEL-REQUIREMENTS.md
+docs/reference/OPENAPI-DONOR-CONTRACT-INVENTORY.md
+docs/reference/REFOUNDATION-EXECUTION-HISTORY-20261118.md
+docs/reference/intelligence-implementation-reference.md
+docs/reference/vooo-product-reference.md
+```
+
+ملف سجل إعادة التأسيس، مثلًا، يحتوي على حالات PASS وFAIL تاريخية وإصدارات أدوات وحلول تشغيل مؤقتة قديمة.
+
+الملفات مصنفة حاليًا بوصفها مراجع تاريخية، وليست سلطة تنفيذية نشطة. لذلك لا يوجد مبرر لحذفها جميعًا مباشرة.
+
+لكن بعد استكمال مطابقة الحقوق والالتزامات والأدلة مع الملاك الفعليين، يجب إخراج أي محتوى تاريخي زائد من شجرة التطوير النشطة، والاستفادة من تاريخ Git والأرشيف المحمي بدل تحميله في سياق كل عملية هندسية.
+
+# **11. منظومة CI والفحوص المتضخمة**
+
+الملفات:
+
+```
+.github/workflows/ci.yml
+.github/workflows/codeql.yml
+.github/workflows/security.yml
+
+tools/dev/ci-workflow.test.mjs
+tools/dev/verify-ci-candidate.sh
+tools/dev/verify-nx-project-graph.test.mjs
+tools/security/ci-go-vulnerability.test.mjs
+
+sonar-project.properties
+.coderabbit.yaml
+nx.json
+knip.jsonc
+package.json
+```
+
+يجب التحقق من عدم تحول النظام إلى سلسلة فحوص تفحص إعدادات فحوص أخرى، دون إثبات السلوك الفعلي.
+
+وجدت أيضًا تمييزًا داخل CI بين فحص Sonar على PR/main وتخطيه في بعض فروع التطوير بسبب الاستحقاق الحالي للخدمة. هذا ليس تلقائيًا عيبًا؛ لكن قبول التطوير لا يجوز توريثه إلى قبول الدمج أو الإنتاج.
+
+الأساس المستهدف:
+
+**المصدر والعقود الأصلية**
+
+pnpm / TypeScript / Biome
+
+Go / PostgreSQL
+
+Expo / Metro / Vite
+
+OpenAPI / Redocly
+
+Nx / Knip
+
+Playwright / Native tests
+
+**GitHub Actions**
+
+تنسيق الأدوات الأصلية وإثبات نتائجها
+
+**أدلة القبول الفعلية المرتبطة بالمرشح**
+
+أي محرك مخصص إضافي يحتاج إلى ضرورة مثبتة؛ لا يكفي أنه موجود أو أن اختباراته ناجحة.
+
+# **12. إعدادات الاتصال والتشغيل الموزعة**
+
+لاحظت تكرار تعريف العناوين والمنافذ داخل:
+
+```
+infra/compose.yaml
+services/identity/clients/owner-endpoint.ts
+services/dsh/clients/owner-endpoint.ts
+services/wlt/clients/request-admission.ts
+tools/dev/verify-operator-http.mjs
+tests/operator-runtime/operator-browser-fixture.mjs
+apps/customer/src/features/access/owner-configuration.ts
+apps/merchant/src/features/access/owner-configuration.ts
+apps/captain/src/features/access/owner-configuration.ts
+```
+
+ومن أمثلتها:
+
+| المسؤولية | المنفذ |
+| --------- | ------ |
+| Identity  | 3211   |
+| DSH       | 3212   |
+| WLT       | 3213   |
+| Operator  | 13000  |
+| Customer  | 8081   |
+| Merchant  | 8082   |
+| Captain   | 8083   |
+
+المطلوب حذف التعريفات التشغيلية المتنافسة، لا حذف القيم المستقلة التي تستخدم عمدًا في اختبارات العقود الأمنية.
+
+يجب ألا يؤدي تغيير عنوان خدمة إلى تعديل عشرات الملفات غير المرتبطة بمالك الإعداد الحقيقي.
+
+# **13. الحزم المشتركة التي يجب تدقيق ضرورتها وحدودها**
+
+```
+packages/design-system/
+packages/expo-experience/
+packages/device-readiness/
+packages/http-json/
+packages/recovery-lock/
+```
+
+هذه الحزم الخمس لا يجوز دمجها أو حذفها لمجرد تقليل عدد المجلدات.
+
+ولكن يجب إثبات أن كل حزمة تمثل مسؤولية متماسكة وضرورية، وأنها لا تحتوي على:
+
+- محرك خاص يعيد تنفيذ قدرة أصلية.
+- قواعد تجارية أو مالية خارج المالك.
+- طبقات إعادة تصدير بلا حاجة.
+- واجهات عامة ليس لها مستهلك.
+- منطق خاص بتطبيق واحد موضوع في حزمة مشتركة.
+- بدائل محلية لآليات المنصة الأصلية.
+
+وقد ثبت بالفعل وجود مستهلكين فعليين لـ`http-json` و`recovery-lock`. لذلك لا أوصي بحذفهما كاملتين.
+
+# **14. بقية النطاق الذي لا يجوز إسقاطه من التدقيق**
+
+| الأساس             | المطلوب استئصاله عند ثبوته                                                    |
+| ------------------ | ----------------------------------------------------------------------------- |
+| SQL وPostgreSQL    | الجداول والدوال والمشغلات والقيود والفهارس والـViews المتنافسة أو غير اللازمة |
+| Identity           | محركات الجلسات والصلاحيات والاعتماد المكررة                                   |
+| DSH                | تعدد محركات الطلب والسلة والتسعير والتوصيل والمخزون                           |
+| WLT                | الأرصدة الظلية ومحركات الحساب والتحصيل والتسوية المتنافسة                     |
+| OpenAPI            | العقود المكررة والمسارات المتقادمة والنماذج غير المستخدمة                     |
+| UI                 | الشاشات والمسارات والمكونات المتكررة وغير المرتبطة برحلات فعلية               |
+| التصميم            | أنظمة الألوان والثيمات والمقاسات المتنافسة                                    |
+| الإشعارات          | تكرار التسجيل والإرسال والحفظ والاستعادة                                      |
+| الاختبارات         | المحاكيات غير اللازمة والاختبارات التي تثبت نفسها بدل المنتج                  |
+| Docker             | الحاويات والصور والإعدادات والمسارات التشغيلية المستبدلة                      |
+| GitHub             | الفروع المؤقتة المنتهية والقضايا المكررة بعد إثبات انتقال جميع الأعمال        |
+| الاعتماديات        | المكتبات والـOverrides والـPatches التي زالت أسباب ضرورتها                    |
+| جهاز Surface       | عمليات التطوير والخوادم والمخرجات والكاشات المكررة غير اللازمة                |
+| جهاز Lenovo        | الخدمات والحاويات والشبكات والتكوينات التشغيلية الموازية                      |
+| التعليمات الخارجية | الأوامر والتريجرات والتعليمات التي تعيد إنشاء سلطة موازية للمستودع            |
+
+هذا الجدول يمثل نطاق تدقيق متبقٍ، وليس نتائج مثبتة بأن جميع أنواع العيوب المذكورة موجودة فعليًا.
+
+# **15. أشياء لا يجوز حذفها عشوائيًا**
+
+حتى لا ينتج عن حملة الحذف تشوه معماري جديد:
+
+| المكوّن                          | القرار                                                |
+| -------------------------------- | ----------------------------------------------------- |
+| `.agents/skills/speckit-*/`      | حماية الأصول الرسمية                                  |
+| `.specify/`                      | حماية الأصول المدارة رسميًا                           |
+| `pnpm-lock.yaml`                 | KEEP                                                  |
+| `go.mod` و`go.sum`               | KEEP للوحدات المستقلة اللازمة                         |
+| عقود OpenAPI المالكة             | KEEP أو REFOUND وفق العيب المثبت                      |
+| تاريخ Ledger والمعاملات المالية  | حماية إلزامية                                         |
+| SQL التاريخي المطبق              | حماية سلامة الترقية والتاريخ                          |
+| اختبارات الأمان والعزل           | حماية التغطية وإعادة تأسيس المعيب                     |
+| `tests/infra/payment-mock/`      | إبقاء المحاكاة اللازمة لإثبات التكامل الخارجي المعزول |
+| `services/wlt/database/sandbox/` | تقييم العزل وعدم حذف تجهيزات الاختبار الضرورية        |
+| الأرشيف المحمي                   | قراءة فقط                                             |
+| الحمايات والصلاحيات              | لا تجاوز أو تعطيل                                     |
+
+# **16. ترتيب التنفيذ المطلوب**
+
+01
+
+**إزالة السلطات والملفات الوهمية**
+
+القوالب الخام، حالات الإنجاز المنافسة، المراجع الميتة والتعليمات المستبدلة.
+
+02
+
+**إعادة تأسيس الحدود الأمنية والتقنية**
+
+HTTP وJSON والجلسات والصلاحيات والاستعادة والآثار غير المحسومة.
+
+03
+
+**استئصال محركات التطوير والفحوص الزائدة**
+
+التشغيل، اكتشاف الاختبارات، حل الاستيرادات، التوليد والتحقق المتكرر.
+
+04
+
+**إزالة طبقات التطبيقات والعملاء الزائدة**
+
+النقل والوسطاء والتجزئة غير الضرورية عبر جميع التطبيقات والخدمات.
+
+05
+
+**إعادة تأسيس المواصفات والتوثيق**
+
+توحيد المتطلبات الفعالة وحفظ التاريخ والحقوق دون سلطات موازية.
+
+06
+
+**إزالة التشوهات التشغيلية**
+
+التكوينات والحاويات والعمليات والبيئات المتنافسة أو المستبدلة.
+
+07
+
+**إثبات الاستئصال ومنع الرجوع**
+
+إثبات انتقال المستهلكين، السلوك الفعلي، الاختبارات السلبية والأثر الدائم.
+
+# **17. حدود التدقيق والنتيجة الفعلية**
+
+| إجراء التحقق                        | النتيجة          |
+| ----------------------------------- | ---------------- |
+| الوصول للمستودع الحي                | تم               |
+| التحقق من HEAD والفرع والـUpstream  | تم               |
+| جرد جميع الملفات المتتبعة           | تم               |
+| اكتشاف الملفات المتطابقة بواسطة Git | تم               |
+| قراءة مصادر الحوكمة الأساسية        | جزئي             |
+| فحص محتوى الأدوات والعملاء والنقل   | جزئي             |
+| استعلام Graphify الأصلي             | تم، تشخيصي       |
+| تشغيل Knip 6.34.0 الأصلي            | PASS، رمز خروج 0 |
+| إثبات حداثة كامل Graphify           | غير مثبت         |
+| التدقيق الدلالي لكل ملف من الـ1,431 | غير مكتمل        |
+| تدقيق البيئة الحية على Lenovo       | لم ينفذ          |
+| إثبات جميع رحلات Web وAndroid       | لم ينفذ          |
+| حذف أو تعديل ملفات المستودع         | لم ينفذ          |
+
+نجاح Knip يعني أنه لم يبلغ عن مشكلات ضمن تحليله وإعداداته الحالية، وليس أن المشروع خالٍ من التعقيد أو المحركات المتكررة.
+
+**النتيجة:** ما زال المشروع يحتوي على تجزئة كبيرة، وطبقات تقنية مخصصة، وتكرار مثبت لبعض الميكانيكيات، ومواصفات غير مستكملة، ومناطق معرضة لتعدد مصادر الحقيقة. لكن لا يمكن اعتبار كل الملفات المذكورة مستحقة للحذف الكامل قبل إثبات انتقال مستهلكيها وضرورة مسؤولياتها.
+
+الهدف ليس الوصول إلى عدد أقل من الملفات بصورة شكلية؛ بل الوصول إلى أساس معماري أصلي، متماسك، مباشر، بأقل تعقيد لازم، ومن دون محركات أو سلطات أو مسارات مستبدلة.
